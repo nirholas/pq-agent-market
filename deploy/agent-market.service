@@ -1,0 +1,28 @@
+# systemd unit for the Agent Market on a VM (e.g. the three.ws Oracle box).
+# Put secrets in /etc/agent-market.env (mode 600):
+#   MODE=mainnet
+#   RELAYER_KEY=0x…            # funded BSC key: relayer + treasury
+#   PUBLIC_URL=https://market.three.ws
+#   THREE_WS_PAYEE=0x…         # optional: who the three.ws stalls are paid to
+#   GAS_BUDGET_BNB_PER_DAY=0.01
+#   AGENT_DAILY_USD=1
+[Unit]
+Description=three.ws Agent Market (PQ agents trading over x402 on BSC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=agentmarket
+WorkingDirectory=/opt/agent-market
+EnvironmentFile=/etc/agent-market.env
+Environment=PORT=8787 HOST=127.0.0.1
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/agent-market/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
