@@ -33,7 +33,7 @@ DEPS_DIR=/tmp/deps ./scripts/setup.sh     # Solidity libs (symlinked into contra
 npm test                                  # JS unit tests (lib/ and mcp/)
 node bin/mcp.js                           # MCP server over stdio
 npx wrangler dev                          # MCP server + REST API locally (mcp/worker.js)
-node scripts/pack-mcp.js && npm publish dist-npm   # npm package @nirholas/pq-agent-market
+node scripts/pack-mcp.js && npm publish ./dist-npm   # npm package @nirholas/pq-agent-market
 (cd contracts && forge test -vv)          # contract tests, real ML-DSA-44 signatures through scripts/ffi.mjs
 node scripts/mainnet-evm-check.js         # verifier under BSC mainnet's live EVM via eth_call overrides; no gas
 MODE=dry node server/index.js             # market on http://localhost:8787 with no chain

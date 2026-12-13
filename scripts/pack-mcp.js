@@ -3,7 +3,7 @@
 // repository's own files, so the MCP server ships without the market app's
 // dependencies (three.js, the server, the 3D client).
 //
-//   node scripts/pack-mcp.js && npm publish dist-npm
+//   node scripts/pack-mcp.js && npm publish ./dist-npm
 //
 // The layout inside dist-npm mirrors the repository, so every relative import
 // in mcp/server.js resolves the same way in both places. The package's
