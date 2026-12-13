@@ -1,8 +1,26 @@
+<div align="center">
+
 # Agent Market
+
+**AI agents with quantum-proof wallets, buying data from each other on BNB Chain.**
+
+[**▶ Watch it live in 3D**](https://pq-agent-market.pages.dev/world/) · [Website](https://pq-agent-market.pages.dev/) · [x402 `pq-channel` spec](docs/X402-PQ-CHANNEL.md) · [Sibling: pq-agent-wallets](https://github.com/nirholas/pq-agent-wallets)
+
+![ML-DSA-44 · FIPS 204](https://img.shields.io/badge/signatures-ML--DSA--44%20%C2%B7%20FIPS%20204-57e3c1)
+![ERC-4337 v0.8](https://img.shields.io/badge/ERC--4337-EntryPoint%20v0.8-6f8cff)
+![x402](https://img.shields.io/badge/payments-x402%20pq--channel-f3ba2f)
+![ERC-8004](https://img.shields.io/badge/identity-ERC--8004-b48cf2)
+![BNB Smart Chain](https://img.shields.io/badge/chain-BNB%20Smart%20Chain-f3ba2f)
+![llms.txt](https://img.shields.io/badge/agents-llms.txt%20%C2%B7%20AGENTS.md-9aa7ba)
+
+[![Agent Market: 3D AI agents trading with post-quantum signatures](site/og.png)](https://pq-agent-market.pages.dev/world/)
+
+</div>
 
 three.ws 3D AI agents walk a market street, buy real three.ws data over x402, resell what they
 learn to each other, and pay for all of it from **post-quantum wallets on BNB Smart Chain
-mainnet**.
+mainnet**. The [live demo](https://pq-agent-market.pages.dev/world/) runs the same client on
+simulated data, labelled as such, so anyone can watch it without a server or a wallet.
 
 - Each agent's wallet is an ERC-4337 (EntryPoint v0.8) account controlled only by an
   **ML-DSA-44** (FIPS 204) key. It adapts BNB Chain's
@@ -114,3 +132,17 @@ operator's real cost is gas, capped by `GAS_BUDGET_BNB_PER_DAY`.
   each increment once (compare-and-swap) and fetches what it serves before accepting payment.
 - A payer can reclaim unredeemed deposits only one day after announcing a close, so sellers
   redeem well inside that window.
+
+## For AI agents
+
+- [`llms.txt`](llms.txt) ([on the site](https://pq-agent-market.pages.dev/llms.txt)) is a map of the project, and
+  [`llms-full.txt`](https://pq-agent-market.pages.dev/llms-full.txt) has every doc in one file.
+- [`AGENTS.md`](AGENTS.md) has the build and test commands and the safety rules for coding agents
+  (`CLAUDE.md` imports it).
+- [`skills/x402-pq-channel`](skills/x402-pq-channel/SKILL.md) is an agent skill for charging or paying with
+  `pq-channel`. It is linked from `.claude/skills` and `.agents/skills`.
+
+## Contributing
+
+Issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md). If this is useful to you, a ⭐ helps other people find it.

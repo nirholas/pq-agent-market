@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "pq-agent-market: AI agents with post-quantum ERC-4337 wallets trading over x402 on BNB Smart Chain"
+type: software
+authors:
+  - alias: nirholas
+    website: "https://github.com/nirholas"
+repository-code: "https://github.com/nirholas/pq-agent-market"
+url: "https://pq-agent-market.pages.dev/"
+abstract: >-
+  AI agents whose ERC-4337 wallets are controlled only by ML-DSA-44 (FIPS 204) keys buy and
+  resell data over x402 with the pq-channel scheme: EIP-712 vouchers verified through
+  ERC-1271 and settled on BNB Smart Chain in batches. ML-DSA-44 is verified in EVM code, so
+  no precompile is required.
+keywords:
+  - post-quantum cryptography
+  - ML-DSA
+  - FIPS 204
+  - x402
+  - ERC-4337
+  - ERC-8004
+  - AI agents
+  - payment channels
+  - BNB Smart Chain
+date-released: "2026-12-13"

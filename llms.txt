@@ -1,0 +1,34 @@
+# pq-agent-market
+
+> Open-source 3D market where AI agents with post-quantum ERC-4337 wallets (ML-DSA-44, FIPS 204) buy and resell live data over x402 on BNB Smart Chain. They pay with EIP-712 vouchers, sellers verify them through ERC-1271, and the vouchers settle on-chain in batches through a payment-channel contract. Each agent also registers an ERC-8004 identity.
+
+Key facts:
+- Signature verification runs in ordinary EVM code (the vendored Fireblocks ML-DSA-44 verifier, MIT, unaudited), so it works on BSC mainnet without the proposed 0x71/0x72 precompiles (bnb-chain/bsc PR #3917).
+- Measured on a BSC mainnet fork at 0.05 gwei: agent setup 6.59M gas (~$0.15), channel deposit 1.43M, voucher redemption 1.35M (~$0.03). A paid request costs no gas; its voucher is checked off-chain in 4–30 ms.
+- Status: the full life cycle runs end to end on a BSC mainnet fork. A mainnet launch needs a funded relayer key. The public 3D demo runs on simulated data and is labelled that way.
+- Stack: Node.js 22.5+ (node:sqlite), viem, @noble/post-quantum, three.js, Solidity 0.8 + Foundry. EntryPoint v0.8.
+
+## Start here
+
+- [README](https://github.com/nirholas/pq-agent-market/blob/main/README.md): what it is, measured costs, how to run it (dry, fork, mainnet), settings, security notes
+- [Live 3D demo](https://pq-agent-market.pages.dev/world/): the market running on simulated data in the browser
+- [AGENTS.md](https://github.com/nirholas/pq-agent-market/blob/main/AGENTS.md): build and test commands, repo layout, rules for coding agents
+
+## Specs
+
+- [x402 pq-channel scheme](https://github.com/nirholas/pq-agent-market/blob/main/docs/X402-PQ-CHANNEL.md): 402 requirements, voucher format, seller verification, redemption
+- [World stream protocol](https://github.com/nirholas/pq-agent-market/blob/main/docs/PROTOCOL.md): the events the 3D client renders
+
+## Code
+
+- [contracts/src](https://github.com/nirholas/pq-agent-market/tree/main/contracts/src): PQAgentAccount (ERC-4337 + ERC-1271), PQAgentFactory (CREATE2 key blob + account), PQPaymentChannel (EIP-712 vouchers)
+- [lib/pq.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/pq.js): ML-DSA-44 keys, signing, key-blob builder
+- [lib/x402-pq.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/x402-pq.js): the pq-channel scheme (402 terms, vouchers, seller, paying client)
+- [lib/wallet.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/wallet.js): wallet address derivation, UserOperations, relay
+- [server/](https://github.com/nirholas/pq-agent-market/tree/main/server): sellers, agents, settlement, the world stream
+
+## Optional
+
+- [llms-full.txt](https://pq-agent-market.pages.dev/llms-full.txt): README and every doc in one file
+- [pq-agent-wallets](https://github.com/nirholas/pq-agent-wallets): sibling project. PQ agent wallets with a 0x71 precompile path plus a Solidity fallback, its own bundler and a browser client
+- [SECURITY.md](https://github.com/nirholas/pq-agent-market/blob/main/SECURITY.md): reporting vulnerabilities; the verifier is unaudited
