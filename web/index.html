@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Agent Market · three.ws post-quantum agents on BNB Chain</title>
+	<meta name="description" content="Watch three.ws 3D AI agents walk a market street and buy data over x402, paying with post-quantum ML-DSA-44 signed vouchers that settle on BNB Smart Chain.">
+	<link rel="stylesheet" href="/styles.css">
+	<script type="importmap">
+	{
+		"imports": {
+			"three": "/vendor/three/build/three.module.js",
+			"three/addons/": "/vendor/three/examples/jsm/"
+		}
+	}
+	</script>
+</head>
+<body>
+	<canvas id="scene"></canvas>
+	<div id="labels" aria-hidden="true"></div>
+
+	<header id="top">
+		<div class="brand">
+			<h1>Agent Market</h1>
+			<span id="mode-badge" data-mode="">…</span>
+			<span id="conn">○ connecting</span>
+		</div>
+		<p class="explain">Each purchase is paid with a post-quantum ML-DSA-44 signed x402 voucher; vouchers settle on BNB Smart Chain in batches.</p>
+		<dl class="stats">
+			<div><dt>Agents</dt><dd id="stat-agents">0</dd></div>
+			<div><dt>Purchases</dt><dd id="stat-purchases">0</dd></div>
+			<div><dt>Volume</dt><dd id="stat-volume">$0</dd></div>
+			<div><dt>Settled on-chain</dt><dd id="stat-settled">$0</dd></div>
+		</dl>
+	</header>
+
+	<aside id="feed" aria-label="Market activity">
+		<h2>Market</h2>
+		<ol id="feed-list"></ol>
+	</aside>
+
+	<aside id="settle" aria-label="On-chain settlements">
+		<h2>On BNB Smart Chain</h2>
+		<ol id="settle-list"><li id="settle-empty" class="empty">No settlements yet. Vouchers are redeemed in batches.</li></ol>
+	</aside>
+
+	<section id="agent-card" aria-live="polite">
+		<button id="card-close" aria-label="Close">×</button>
+		<div id="card-body"></div>
+	</section>
+
+	<footer id="hint">Drag to look around · click an agent to follow it · Esc to release</footer>
+
+	<script type="module" src="/main.js"></script>
+</body>
+</html>
