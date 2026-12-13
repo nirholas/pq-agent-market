@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WORLD, STALLS, SHOP_SLOTS, STALL_DEPTH } from '/shared/world.js';
 
 const TEX = '/assets/tex/';
@@ -255,6 +256,7 @@ export function createScene(canvas) {
 	buildLamps(statics, darkMetal, minZ, maxZ);
 	buildTrees(statics, mats, stone);
 	buildBunting(statics);
+	mergeStatics(statics);
 
 	function resize() {
 		const w = window.innerWidth, h = window.innerHeight;
@@ -694,4 +696,40 @@ function buildBunting(parent) {
 		m.castShadow = true;
 		parent.add(m);
 	});
+}
+
+// ── draw-call reduction ──────────────────────────────────────────────────
+
+/**
+ * Bake every plain static mesh into one merged mesh per (material, shadow
+ * flags). Materials are kept by reference, so later edits to a material (shop
+ * signs changing owner) still show. Instanced meshes, points and lines stay.
+ */
+function mergeStatics(root) {
+	root.updateMatrixWorld(true);
+	const buckets = new Map();
+	const doomed = [];
+	root.traverse((o) => {
+		if (!o.isMesh || o.isInstancedMesh || o.userData.keep) return;
+		if (Array.isArray(o.material)) return;
+		const g = o.geometry.index ? o.geometry.clone() : null;
+		if (!g) return;
+		for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+		if (!g.attributes.uv || !g.attributes.normal) return;
+		g.applyMatrix4(o.matrixWorld);
+		const key = `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${o.renderOrder}`;
+		if (!buckets.has(key)) buckets.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, geos: [] });
+		buckets.get(key).geos.push(g);
+		doomed.push(o);
+	});
+	for (const o of doomed) o.parent.remove(o);
+	for (const b of buckets.values()) {
+		const merged = mergeGeometries(b.geos, false);
+		if (!merged) continue;
+		const m = new THREE.Mesh(merged, b.material);
+		m.castShadow = b.cast;
+		m.receiveShadow = b.receive;
+		m.matrixAutoUpdate = false;
+		root.add(m);
+	}
 }

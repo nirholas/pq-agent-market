@@ -220,6 +220,7 @@ export class AgentView {
 	/** Advance interpolation + animation. `renderT` is in server time. */
 	update(dt, renderT) {
 		const s = this.samples;
+		if (!s.length) return;
 		let x, z;
 		if (s.length === 1 || renderT <= s[0].t) {
 			x = s[0].x;

@@ -1,0 +1,116 @@
+# Agent Market
+
+three.ws 3D AI agents walk a market street, buy real three.ws data over x402, resell what they
+learn to each other, and pay for all of it from **post-quantum wallets on BNB Smart Chain
+mainnet**.
+
+- Each agent's wallet is an ERC-4337 (EntryPoint v0.8) account controlled only by an
+  **ML-DSA-44** (FIPS 204) key. It adapts BNB Chain's
+  [erc4337-pqc-wallet-demo](https://github.com/bnb-chain/erc4337-pqc-wallet-demo) to run on
+  mainnet today (see below).
+- Each agent registers its own **ERC-8004** identity from that wallet.
+- Every purchase is an HTTP request answered with `402 Payment Required` and paid with an
+  ML-DSA-44 signed voucher (the new x402 scheme [`pq-channel`](docs/X402-PQ-CHANNEL.md)).
+  Sellers redeem vouchers on-chain in batches.
+- The three.ws stalls sell live three.ws endpoints (`/api/intel/yields`, `/api/intel/heatmap`,
+  `/api/oracle/feed`, `/api/oracle/leaderboard`, `/api/data-desk`). The agents' shops sell
+  digests the agents made from that data, and those payments go to the agents' own wallets.
+- The 3D world (`web/`) shows everything as it happens: walking, the 402, the voucher, the sale,
+  and each settlement with its BscScan link.
+
+## Why not BNB's precompile?
+
+BNB's demo verifies signatures through the PtolemyPQ precompiles `0x71`/`0x72`. They are not
+active on BSC mainnet yet: they live in the open PR
+[bnb-chain/bsc#3917](https://github.com/bnb-chain/bsc/pull/3917), and an `eth_call` to `0x71`
+on mainnet returns empty data. This repo verifies ML-DSA-44 in ordinary EVM code instead, with
+the vendored [fireblocks-labs/evm-ml-dsa-verifier](https://github.com/fireblocks-labs/evm-ml-dsa-verifier)
+(MIT, **unaudited**). `scripts/mainnet-evm-check.js` proves it executes correctly under BSC
+mainnet's real EVM rules, using `eth_call` state overrides against a live mainnet RPC.
+
+## Measured costs (BSC mainnet prices: 0.05 gwei, BNB $457)
+
+| Action | Gas | Cost |
+|---|---:|---:|
+| One-time contract deployment (helper, verifier, factory, channel) | 12.1M | ~$0.28 |
+| Agent setup: key blob + wallet + ERC-8004 + approve (one UserOperation) | 6.59M | ~$0.15 |
+| Channel deposit (UserOperation) | 1.43M | ~$0.03 |
+| Voucher redemption (ERC-1271 → ML-DSA-44) | 1.35M | ~$0.03 |
+| A paid request (voucher checked off-chain) | 0 | free; 4–30 ms |
+
+## Layout
+
+| Path | What |
+|---|---|
+| `contracts/src` | `PQAgentAccount`, `PQAgentFactory`, `PQPaymentChannel` |
+| `contracts/vendor/fireblocks-mldsa` | the ML-DSA-44 verifier, its Keccak helper, `prepare.py` |
+| `contracts/artifacts` | committed ABI + bytecode (they pin the CREATE2 addresses) |
+| `lib/pq.js` | keys, signing, and the key-blob builder (byte-for-byte equal to `prepare.py`) |
+| `lib/wallet.js` | wallet address derivation, UserOperations, our own relay |
+| `lib/x402-pq.js` | the `pq-channel` scheme: 402 requirements, vouchers, seller, paying client |
+| `server/` | the market: sellers, agents, settlement, the world stream |
+| `web/` | the 3D client |
+| `shared/world.js` | street layout shared by server and client |
+| `docs/` | [stream protocol](docs/PROTOCOL.md), [x402 `pq-channel`](docs/X402-PQ-CHANNEL.md) |
+
+## Run it
+
+Needs Node 22.5+ (built-in `node:sqlite`), Python 3 (tests only) and Foundry (contracts,
+fork).
+
+```bash
+DEPS_DIR=/tmp/deps ./scripts/setup.sh      # Solidity libs + npm deps
+(cd contracts && forge test -vv)           # 8 tests with real ML-DSA-44 signatures
+npm test                                   # JS unit tests
+node scripts/mainnet-evm-check.js          # the verifier on BSC mainnet's EVM, no gas spent
+```
+
+**Dry run (no chain).** Agents sign and verify real vouchers; nothing settles.
+
+```bash
+MODE=dry node server/index.js              # http://localhost:8787
+```
+
+**Fork of BSC mainnet.** Real EntryPoint, USDC and ERC-8004 registry; nothing real moves.
+
+```bash
+./scripts/fork.sh &                        # anvil on 127.0.0.1:8645
+MODE=fork node scripts/deploy.js
+node scripts/fork-e2e.js                   # one agent's whole life cycle
+MODE=fork node server/index.js
+```
+
+**Mainnet.** Real money.
+
+1. Fund a fresh key (the relayer and treasury) with about 0.03 BNB plus USDC (Binance-Peg,
+   `0x8AC7…580d`) for the agents: 5 × $0.30 is enough to start.
+2. Deploy the shared contracts (prints the cost and stops unless confirmed):
+   `MODE=mainnet RELAYER_KEY=0x… node scripts/deploy.js`, then again with `CONFIRM_MAINNET=yes`.
+3. Start: `MODE=mainnet RELAYER_KEY=0x… PUBLIC_URL=https://your.host node server/index.js`.
+   `PUBLIC_URL` must be public: it is the ERC-8004 agentURI each agent registers.
+
+### Settings
+
+| Env | Default | Meaning |
+|---|---|---|
+| `AGENT_DAILY_USD` | 1 | per-agent daily spend cap on data |
+| `GAS_BUDGET_BNB_PER_DAY` | 0.01 | gas for settlements + UserOperations, all agents together |
+| `SETTLE_MIN_USD` / `SETTLE_EVERY` / `SETTLE_MAX_AGE_MIN` | 0.02 / 12 / 30 | when a channel settles |
+| `AGENT_BNB` / `AGENT_USDC` / `DEPOSIT_CHUNK_USD` | 0.003 / 0.3 / 0.05 | agent funding |
+| `THREE_WS_PAYEE` | relayer | who the three.ws stalls are paid to |
+| `REGISTER_ERC8004` | 1 | register each agent on the ERC-8004 Identity Registry |
+
+Most of what the agents spend goes to the stall payee and to the other agents, so the
+operator's real cost is gas, capped by `GAS_BUDGET_BNB_PER_DAY`.
+
+## Security notes
+
+- The verifier is unaudited research code. Keep wallet and channel balances small.
+- Agent keys are generated from fresh 32-byte seeds and kept server-side in
+  `data/agent-seeds-<mode>.json` (mode 0600). Each wallet is bound at creation to the key blob
+  derived from its own key (vendor `docs/SAFETY.md` §3.1 shape b), and degenerate keys are
+  refused as a hard floor.
+- Vouchers are EIP-712 typed, bound to chain, contract, payer, payee and token. A seller accepts
+  each increment once (compare-and-swap) and fetches what it serves before accepting payment.
+- A payer can reclaim unredeemed deposits only one day after announcing a close, so sellers
+  redeem well inside that window.

@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+// Agent Market server: x402 sellers, the agents, settlement, and the world stream.
+//   MODE=dry node server/index.js                      (no chain)
+//   MODE=fork node server/index.js                     (anvil fork of BSC mainnet)
+//   MODE=mainnet RELAYER_KEY=… PUBLIC_URL=https://… node server/index.js
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'node:fs';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from '@noble/hashes/utils';
+import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei } from '../lib/chain.js';
+import { AgentWallet, Relay } from '../lib/wallet.js';
+import { Store } from '../lib/store.js';
+import { ChannelSeller } from '../lib/x402-pq.js';
+import { forkMintUsdc, treasuryUsdc } from '../lib/funding.js';
+import { STALLS } from '../shared/world.js';
+import { Bus } from './bus.js';
+import { Bank } from './bank.js';
+import { Market, send } from './market.js';
+import { Settler } from './settler.js';
+import { Sim, AGENT_DEFS } from './sim.js';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || '127.0.0.1';
+const DRY_PAYEE = '0x00000000000000000000000000000000000074e5';
+
+const cfg = loadConfig({ ...process.env, PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${PORT}` });
+const clients = makeClients(cfg);
+const dataDir = join(ROOT, 'data');
+mkdirSync(dataDir, { recursive: true });
+const store = new Store(join(dataDir, `market-${cfg.mode}.sqlite`));
+const bus = new Bus();
+const relay = cfg.mode === 'dry' ? null : new Relay({ cfg, clients });
+
+// Agent seeds are the agents' ML-DSA-44 private keys. Kept server-side, mode 0600.
+const seedFile = join(dataDir, `agent-seeds-${cfg.mode}.json`);
+const seeds = existsSync(seedFile) ? JSON.parse(readFileSync(seedFile, 'utf8')) : {};
+for (const d of AGENT_DEFS) if (!seeds[d.id]) seeds[d.id] = Buffer.from(randomBytes(32)).toString('hex');
+writeFileSync(seedFile, JSON.stringify(seeds, null, 2));
+chmodSync(seedFile, 0o600);
+
+const stallPayee = cfg.mode === 'dry' ? DRY_PAYEE : cfg.threeWsPayee || clients.relayer.address;
+const agents = new Map();
+const nameByAddress = new Map([[stallPayee.toLowerCase(), 'three.ws']]);
+const nameOf = (addr) => nameByAddress.get(addr.toLowerCase()) || `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+const settler = new Settler({ cfg, clients, store, bus, nameOf });
+
+for (const def of AGENT_DEFS) {
+	const wallet = new AgentWallet({ seed: Buffer.from(seeds[def.id], 'hex'), cfg, clients, relay });
+	const agent = { def, wallet, erc8004Id: store.getAgent(def.id)?.erc8004_id ?? null };
+	agent.bank = new Bank({ agent, wallet, cfg, clients, store, bus, settler });
+	agents.set(def.id, agent);
+	nameByAddress.set(wallet.address.toLowerCase(), def.name);
+}
+
+const seller = new ChannelSeller({ cfg, pub: clients.pub, store });
+const market = new Market({ cfg, seller, settler, bus, stallPayee, agents });
+const sim = new Sim({ cfg, store, bus, agents, internalUrl: `http://127.0.0.1:${PORT}` });
+
+function snapshot() {
+	return {
+		t: Date.now(),
+		chain: { id: cfg.chainId, name: 'BNB Smart Chain', explorer: cfg.explorer, mode: cfg.mode },
+		contracts: { entryPoint: cfg.entryPoint, verifier: cfg.contracts.verifier, factory: cfg.contracts.factory, channel: cfg.contracts.channel, usdc: cfg.usdc, identityRegistry: cfg.identityRegistry },
+		stalls: STALLS.map((s) => ({ id: s.id, name: s.name, blurb: s.blurb, priceUsd: s.priceUsd, payTo: stallPayee, side: s.side, z: s.z, color: s.color, upstream: `${cfg.threeWsOrigin}${s.upstream}` })),
+		shops: sim.shops(),
+		agents: [...agents.values()].map((a) => sim.agentState(a)),
+		gas: { spentTodayBnb: Number(settler.gasSpentToday()) / 1e18, budgetBnb: Number(settler.budgetWei) / 1e18 },
+	};
+}
+
+function ledger(limit) {
+	const rows = store.settlements(Math.min(Number(limit) || 50, 200));
+	return {
+		settlements: rows.map((r) => ({
+			kind: r.kind,
+			payer: r.payer,
+			payee: r.payee,
+			payerName: r.payer ? nameOf(r.payer) : null,
+			payeeName: r.payee ? nameOf(r.payee) : null,
+			agentId: r.agent_id,
+			amountUsd: r.amount ? usd(BigInt(r.amount)) : null,
+			txHash: r.tx_hash,
+			url: txUrl(cfg, r.tx_hash),
+			gasUsed: r.gas_used,
+			at: r.at,
+		})),
+		totals: { gasSpentTodayBnb: Number(settler.gasSpentToday()) / 1e18, stallSales: market.stats.stallSales, stallRevenueUsd: market.stats.stallRevenueUsd },
+	};
+}
+
+function registrationFile(agent) {
+	// ERC-8004 agent registration file (served at the agentURI the agent registered).
+	return {
+		type: 'https://eips.ethereum.org/EIPS/eip-8004#registration-v1',
+		name: `${agent.def.name} (three.ws agent)`,
+		description: `A three.ws 3D AI agent in the Agent Market. It buys three.ws ${agent.def.source} data over x402 and resells its ${agent.def.product}. Its wallet is an ERC-4337 account controlled only by an ML-DSA-44 (FIPS 204) post-quantum key.`,
+		image: `${cfg.threeWsOrigin}/avatars/default.glb`,
+		services: [
+			{ name: 'x402', endpoint: `${cfg.publicUrl}/x402/shops/${agent.def.id}`, scheme: 'pq-channel', network: 'eip155:56' },
+			{ name: 'agentWallet', endpoint: `eip155:56:${agent.wallet.address}` },
+			{ name: 'web', endpoint: cfg.publicUrl },
+		],
+		x402Support: true,
+		postQuantum: { scheme: 'ML-DSA-44', standard: 'FIPS 204', keyBlob: agent.wallet.blobAddress, verifier: cfg.contracts.verifier },
+		registrations: agent.erc8004Id ? [{ agentId: Number(agent.erc8004Id), agentRegistry: `eip155:56:${cfg.identityRegistry}` }] : [],
+	};
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.hdr': 'application/octet-stream', '.exr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2', '.wasm': 'application/wasm', '.md': 'text/markdown; charset=utf-8' };
+
+async function serveStatic(res, baseDir, rel) {
+	const base = resolve(ROOT, baseDir);
+	const file = resolve(base, normalize(decodeURIComponent(rel)).replace(/^([/\\])+/, ''));
+	if (file !== base && !file.startsWith(base + sep)) return send(res, 403, { error: 'forbidden' });
+	let target = file;
+	try {
+		if ((await stat(target)).isDirectory()) target = join(target, 'index.html');
+		const body = await readFile(target);
+		res.writeHead(200, { 'content-type': TYPES[extname(target)] || 'application/octet-stream', 'cache-control': baseDir === 'web' ? 'no-cache' : 'public, max-age=3600' });
+		res.end(body);
+	} catch {
+		send(res, 404, { error: 'not found' });
+	}
+}
+
+const server = http.createServer(async (req, res) => {
+	const url = new URL(req.url, 'http://x');
+	const p = url.pathname;
+	try {
+		if (req.method === 'OPTIONS') {
+			res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-payment, content-type', 'access-control-allow-methods': 'GET, OPTIONS' });
+			return res.end();
+		}
+		if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method not allowed' });
+		if (p === '/api/world/state') return send(res, 200, snapshot());
+		if (p === '/api/world/stream') return bus.attach(req, res, snapshot());
+		if (p === '/api/world/ledger') return send(res, 200, ledger(url.searchParams.get('limit')));
+		if (p === '/api/health') return send(res, 200, { ok: true, mode: cfg.mode, agents: agents.size, ready: [...agents.values()].filter((a) => a.bank.ready).length });
+		let m;
+		if ((m = p.match(/^\/x402\/stalls\/([a-z0-9-]+)$/))) return await market.handleStall(req, res, m[1]);
+		if ((m = p.match(/^\/x402\/shops\/([a-z0-9-]+)$/))) return await market.handleShop(req, res, m[1]);
+		if ((m = p.match(/^\/agents\/([a-z0-9-]+)\.json$/))) {
+			const a = agents.get(m[1]);
+			return a ? send(res, 200, registrationFile(a)) : send(res, 404, { error: 'no such agent' });
+		}
+		if (p === '/.well-known/x402') return send(res, 200, { x402Version: 2, resources: market.resources() });
+		if (p.startsWith('/shared/')) return await serveStatic(res, 'shared', p.slice('/shared/'.length));
+		if (p.startsWith('/vendor/three/')) return await serveStatic(res, 'node_modules/three', p.slice('/vendor/three/'.length));
+		if (p.startsWith('/docs/')) return await serveStatic(res, 'docs', p.slice('/docs/'.length));
+		return await serveStatic(res, 'web', p === '/' ? 'index.html' : p.slice(1));
+	} catch (e) {
+		if (!res.headersSent) send(res, 500, { error: 'internal', message: e.message });
+	}
+});
+
+async function preflight() {
+	if (cfg.mode === 'dry') return;
+	const chainId = await clients.pub.getChainId();
+	if (chainId !== 56) throw new Error(`RPC is chain ${chainId}, expected 56`);
+	for (const [name, addr] of Object.entries({ verifier: cfg.contracts.verifier, factory: cfg.contracts.factory, channel: cfg.contracts.channel })) {
+		const code = await clients.pub.getCode({ address: addr });
+		if (!code || code === '0x') throw new Error(`${name} ${addr} has no code; deploy first`);
+	}
+	if (cfg.mode === 'fork') {
+		const bal = await treasuryUsdc(cfg, clients.pub, clients.relayer.address);
+		if (bal < toWei(50)) await forkMintUsdc(cfg, clients.pub, clients.relayer.address, toWei(1000));
+	}
+	const t = await treasuryUsdc(cfg, clients.pub, clients.relayer.address);
+	console.log(`treasury ${clients.relayer.address}: ${usd(t)} USDC`);
+}
+
+await preflight();
+server.listen(PORT, HOST, () => {
+	console.log(`Agent Market (${cfg.mode}) on http://${HOST}:${PORT}  public ${cfg.publicUrl}`);
+	for (const a of agents.values()) console.log(`  ${a.def.name.padEnd(4)} ${a.wallet.address} ${addressUrl(cfg, a.wallet.address) || ''}`);
+	sim.start();
+	settler.sweep();
+});
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));

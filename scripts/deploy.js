@@ -11,7 +11,7 @@
 //   MODE=mainnet RELAYER_KEY=0x… CONFIRM_MAINNET=yes node scripts/deploy.js
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { concat, encodeAbiParameters, formatEther } from 'viem';
-import { loadConfig, makeClients, rawCodeInitCode, deterministicAddress, deploymentsPath, MAINNET } from '../lib/chain.js';
+import { loadConfig, makeClients, rawCodeInitCode, deterministicAddress, deploymentsPath, MAINNET, gasPriceOf } from '../lib/chain.js';
 import { artifact } from './lib/artifacts.js';
 
 const CLOSE_DELAY = BigInt(process.env.CLOSE_DELAY_SECONDS || 86_400);
@@ -42,7 +42,7 @@ for (const addr of [MAINNET.entryPoint, MAINNET.create2Deployer, MAINNET.usdc]) 
 	if (!code || code === '0x') throw new Error(`${addr} has no code on this chain`);
 }
 
-const gasPrice = (await pub.getGasPrice()) || 50_000_000n;
+const gasPrice = await gasPriceOf(cfg, pub);
 let total = 0n;
 for (const step of plan) {
 	const code = await pub.getCode({ address: step.address });

@@ -308,7 +308,12 @@ if (MOCK) {
 
 const clock = new THREE.Clock();
 let elapsed = 0;
+let frozen = false; // debugging/screenshots only: stop rendering so a capture can complete
 function frame() {
+	if (frozen) {
+		requestAnimationFrame(frame);
+		return;
+	}
 	const dt = Math.min(clock.getDelta(), 0.1);
 	elapsed += dt;
 	const renderT = serverNow() - INTERP_DELAY;
@@ -332,4 +337,23 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
-window.__market = { agents, stalls, shops, select, world };
+window.__market = {
+	agents, stalls, shops, select, world,
+	/** Render one frame now and return it as a JPEG data URL (3D only). */
+	capture(quality = 0.88) {
+		renderer.render(scene, camera);
+		return renderer.domElement.toDataURL('image/jpeg', quality);
+	},
+	freeze(on = true) {
+		frozen = on;
+		if (!on) clock.getDelta();
+	},
+	// for screenshots and debugging: park the camera at a fixed view
+	view(pos, target) {
+		camMode = 'manual';
+		lastInteract = performance.now() + 1e9;
+		camera.position.set(...pos);
+		controls.target.set(...target);
+		controls.update();
+	},
+};
