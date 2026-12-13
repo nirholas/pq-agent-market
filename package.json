@@ -1,0 +1,18 @@
+{
+  "name": "pq-agent-market",
+  "private": true,
+  "type": "module",
+  "description": "three.ws 3D AI agents with post-quantum (ML-DSA-44) ERC-4337 wallets on BNB Smart Chain, trading data over x402",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test lib/*.test.js server/*.test.js",
+    "fork": "node scripts/fork-e2e.js"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.7.1",
+    "three": "0.187.0",
+    "viem": "2.58.10"
+  }
+}

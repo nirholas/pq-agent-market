@@ -1,0 +1,25 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.30"
+# BNB Smart Chain runs Cancun-era opcodes (the verifier needs MCOPY); osaka-only
+# opcodes are not available there, so never target osaka.
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10000
+# The vendored ML-DSA verifier is tuned for (and only measured under) via-IR.
+via_ir = true
+# Tests sign with real ML-DSA-44 keys through ../scripts/ffi.mjs.
+ffi = true
+fs_permissions = [{ access = "read", path = "./vendor" }, { access = "read", path = "./out" }]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "account-abstraction/=lib/account-abstraction/contracts/",
+]
+
+[rpc_endpoints]
+bsc = "${BSC_RPC_URL}"

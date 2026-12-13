@@ -1,0 +1,10 @@
+node_modules
+contracts/out
+contracts/cache
+contracts/lib
+contracts/broadcast
+.env
+*.env
+data/
+secrets/
+web/assets/**/*.tmp
