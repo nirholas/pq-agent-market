@@ -51,7 +51,7 @@ for (const step of plan) {
 		// The verifier's constructor checks the helper's code hash, so simulate it
 		// with the helper already in place.
 		const stateOverride = step.name === 'verifier' ? [{ address: helper, code: helperRuntime }] : undefined;
-		step.gas = await pub.estimateGas({ account: relayer, gasPrice, to: MAINNET.create2Deployer, data: concat(['0x' + '00'.repeat(32), step.initCode]), stateOverride });
+		step.gas = await pub.estimateGas({ account: relayer, gasPrice: 0n, to: MAINNET.create2Deployer, data: concat(['0x' + '00'.repeat(32), step.initCode]), stateOverride });
 		total += step.gas;
 	}
 }

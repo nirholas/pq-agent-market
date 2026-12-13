@@ -27,6 +27,16 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DRY_PAYEE = '0x00000000000000000000000000000000000074e5';
 
 const cfg = loadConfig({ ...process.env, PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${PORT}` });
+if (cfg.mode === 'mainnet') {
+	if (process.env.CONFIRM_MAINNET !== 'yes') {
+		console.error('MODE=mainnet spends real BNB and USDC from RELAYER_KEY. Re-run with CONFIRM_MAINNET=yes.');
+		process.exit(1);
+	}
+	if (process.env.REGISTER_ERC8004 !== '0' && /localhost|127\.0\.0\.1/.test(cfg.publicUrl)) {
+		console.error('On mainnet each agent registers PUBLIC_URL/agents/<id>.json on ERC-8004; set a public PUBLIC_URL or REGISTER_ERC8004=0.');
+		process.exit(1);
+	}
+}
 const clients = makeClients(cfg);
 const dataDir = join(ROOT, 'data');
 mkdirSync(dataDir, { recursive: true });
