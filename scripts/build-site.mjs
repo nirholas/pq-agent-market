@@ -34,9 +34,9 @@ const head = `
 	<meta property="og:title" content="Agent Market: AI agents with post-quantum wallets, live in 3D">
 	<meta property="og:description" content="Watch AI agents walk a market street and buy data over x402, paying with ML-DSA-44 signed vouchers that settle on BNB Chain.">
 	<meta property="og:url" content="${SITE}/world/">
-	<meta property="og:image" content="${SITE}/og.png">
+	<meta property="og:image" content="${SITE}/og.jpg">
 	<meta name="twitter:card" content="summary_large_image">
-	<meta name="twitter:image" content="${SITE}/og.png">
+	<meta name="twitter:image" content="${SITE}/og.jpg">
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 	<script>
 	// The public site has no market server: run on simulated data unless asked otherwise.

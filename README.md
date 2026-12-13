@@ -13,7 +13,7 @@
 ![BNB Smart Chain](https://img.shields.io/badge/chain-BNB%20Smart%20Chain-f3ba2f)
 ![llms.txt](https://img.shields.io/badge/agents-llms.txt%20%C2%B7%20AGENTS.md-9aa7ba)
 
-[![Agent Market: 3D AI agents trading with post-quantum signatures](site/og.png)](https://pq-agent-market.pages.dev/world/)
+[![Agent Market: 3D AI agents trading with post-quantum signatures](site/og.jpg)](https://pq-agent-market.pages.dev/world/)
 
 </div>
 
