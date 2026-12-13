@@ -8,3 +8,5 @@ contracts/broadcast
 data/
 secrets/
 web/assets/**/*.tmp
+dist-npm/
+.wrangler/

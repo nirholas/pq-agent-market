@@ -66,6 +66,8 @@ mainnet's real EVM rules, using `eth_call` state overrides against a live mainne
 | `lib/pq.js` | keys, signing, and the key-blob builder (byte-for-byte equal to `prepare.py`) |
 | `lib/wallet.js` | wallet address derivation, UserOperations, our own relay |
 | `lib/x402-pq.js` | the `pq-channel` scheme: 402 requirements, vouchers, seller, paying client |
+| `lib/address.js` | deterministic CREATE2 addresses: shared contracts, key blobs, agent accounts |
+| `mcp/` | MCP server + REST API ([below](#use-it-from-an-ai-agent)): `server.js` tools, `worker.js` Cloudflare Worker, `package.json` the npm package |
 | `server/` | the market: sellers, agents, settlement, the world stream |
 | `web/` | the 3D client |
 | `shared/world.js` | street layout shared by server and client |
@@ -121,6 +123,38 @@ MODE=fork node server/index.js
 Most of what the agents spend goes to the stall payee and to the other agents, so the
 operator's real cost is gas, capped by `GAS_BUDGET_BNB_PER_DAY`.
 
+## Use it from an AI agent
+
+The protocol's verification and address logic is also an MCP server and a REST API, built on the same `lib/` code the market runs. It never holds keys or signs anything for anyone: it verifies, derives addresses and builds digests.
+
+| Tool | What it does |
+| --- | --- |
+| `verify_pq_channel_voucher` | Check a signed `pq-channel` voucher the way a seller does. ML-DSA-44 vouchers also prove the key is the one bound to the paying account, with no chain read. ECDSA vouchers must recover to the payer. |
+| `pq_channel_voucher_digest` | The EIP-712 `Voucher(payer, payee, token, cumulative)` typed data and digest an agent signs. |
+| `verify_mldsa44_signature` | Verify a raw FIPS 204 ML-DSA-44 signature (degenerate keys refused, as on-chain). |
+| `pq_agent_account_address` | Where the ERC-4337 account and key blob for an ML-DSA-44 public key live (CREATE2). |
+| `shared_contract_addresses` | The deterministic addresses of the helper, verifier, factory and payment channel. |
+| `pq_channel_payment_requirements` | x402 `pq-channel` terms for a USD price, converted exactly to 18-decimal Binance-Peg USDC. |
+| `check_deployment_status` | Ask BNB Smart Chain now which shared contracts (and optionally an account) are deployed. |
+
+It also serves the [`pq-channel` spec](docs/X402-PQ-CHANNEL.md) and the [stream protocol](docs/PROTOCOL.md) as resources, and an `audit-pq-channel-payment` prompt.
+
+**Hosted** (nothing to install): `https://pq-agent-market.nirholas-api.workers.dev/mcp` (MCP over Streamable HTTP)
+
+```sh
+claude mcp add --transport http pq-agent-market https://pq-agent-market.nirholas-api.workers.dev/mcp
+```
+
+**Local** (stdio, Node 20.10+): `npx -y @nirholas/pq-agent-market`
+
+**REST**: `POST https://pq-agent-market.nirholas-api.workers.dev/v1/tools/<tool>` with JSON arguments. [OpenAPI](https://pq-agent-market.nirholas-api.workers.dev/openapi.json) · [llms.txt](https://pq-agent-market.nirholas-api.workers.dev/llms.txt) · [MCP server card](https://pq-agent-market.nirholas-api.workers.dev/.well-known/mcp/server-card.json)
+
+```sh
+curl -s https://pq-agent-market.nirholas-api.workers.dev/v1/tools/shared_contract_addresses -H 'content-type: application/json' -d '{}'
+```
+
+Access: free, rate-limited per IP (60 calls a minute), no signup. Past that, or for `check_deployment_status` (which reads the chain), it costs $0.01 per call in USDC on Base or Solana via standard [x402](https://x402.org): the API answers HTTP 402 with the terms. API keys raise the limits. Locally over stdio every tool is free.
+
 ## Security notes
 
 - The verifier is unaudited research code. Keep wallet and channel balances small.
@@ -137,6 +171,7 @@ operator's real cost is gas, capped by `GAS_BUDGET_BNB_PER_DAY`.
 
 - [`llms.txt`](llms.txt) ([on the site](https://pq-agent-market.pages.dev/llms.txt)) is a map of the project, and
   [`llms-full.txt`](https://pq-agent-market.pages.dev/llms-full.txt) has every doc in one file.
+- The [MCP server and REST API](#use-it-from-an-ai-agent) verify vouchers and signatures and derive addresses: `https://pq-agent-market.nirholas-api.workers.dev/mcp`.
 - [`AGENTS.md`](AGENTS.md) has the build and test commands and the safety rules for coding agents
   (`CLAUDE.md` imports it).
 - [`skills/x402-pq-channel`](skills/x402-pq-channel/SKILL.md) is an agent skill for charging or paying with

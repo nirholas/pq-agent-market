@@ -18,7 +18,8 @@ that sellers verify through ERC-1271 and redeem on-chain in batches. The world s
 | `contracts/src` | `PQAgentAccount`, `PQAgentFactory`, `PQPaymentChannel` (Solidity, Foundry) |
 | `contracts/vendor/fireblocks-mldsa` | vendored ML-DSA-44 verifier, Keccak helper, `prepare.py` (do not edit) |
 | `contracts/artifacts` | committed ABI + bytecode; they pin the CREATE2 addresses |
-| `lib/` | `pq.js` keys and blob builder, `wallet.js` UserOperations + relay, `x402-pq.js` the scheme, `chain.js`, `store.js` |
+| `lib/` | `pq.js` keys and blob builder, `address.js` CREATE2 addresses (no fs, shared with the worker), `wallet.js` UserOperations + relay, `x402-pq.js` the scheme, `chain.js`, `store.js` |
+| `mcp/` | MCP server + REST API: `server.js` tool definitions, `worker.js` Cloudflare Worker (`wrangler.jsonc`), `bin/mcp.js` stdio, `package.json` + `scripts/pack-mcp.js` the npm package |
 | `server/` | market server: sellers, agents (`sim.js`), settlement, bank, world stream |
 | `web/` | 3D client (three.js, no build step); `?mock=1` runs it with no server |
 | `shared/world.js` | street layout shared by server and client |
@@ -29,7 +30,10 @@ that sellers verify through ERC-1271 and redeem on-chain in batches. The world s
 
 ```bash
 DEPS_DIR=/tmp/deps ./scripts/setup.sh     # Solidity libs (symlinked into contracts/lib) + npm ci
-npm test                                  # JS unit tests (node --test lib/*.test.js)
+npm test                                  # JS unit tests (lib/ and mcp/)
+node bin/mcp.js                           # MCP server over stdio
+npx wrangler dev                          # MCP server + REST API locally (mcp/worker.js)
+node scripts/pack-mcp.js && npm publish dist-npm   # npm package @nirholas/pq-agent-market
 (cd contracts && forge test -vv)          # contract tests, real ML-DSA-44 signatures through scripts/ffi.mjs
 node scripts/mainnet-evm-check.js         # verifier under BSC mainnet's live EVM via eth_call overrides; no gas
 MODE=dry node server/index.js             # market on http://localhost:8787 with no chain
@@ -55,6 +59,9 @@ Needs Node 22.5+ (built-in `node:sqlite`), Foundry, and Python 3 for the blob te
 - **`lib/pq.js` `prepareBlob` must stay byte-for-byte equal to the vendor `prepare.py`.** The
   tests check this; keep them passing.
 - **The verifier is unaudited.** Don't describe it as audited or production-grade anywhere.
+- **The MCP server/API never holds keys or signs.** Its tools verify, derive addresses and build digests. Keep
+  it that way: no tool may accept a seed or secret key. Only `check_deployment_status` reads the chain.
+- `mcp/helper-runtime.js` is generated (`node scripts/export-helper-runtime.js`); a test keeps it equal to the vendor hex.
 - **Simulated data stays labelled.** Mock mode reports `mode: "mock"`, tx hashes start with
   `0x00000000`, and the public site says "Simulated demo data". Keep all of that.
 - Fork from `https://bsc-rpc.publicnode.com` (it keeps recent history; `bsc-dataseed` does not).

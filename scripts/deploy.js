@@ -10,8 +10,9 @@
 //   MODE=fork node scripts/deploy.js
 //   MODE=mainnet RELAYER_KEY=0x… CONFIRM_MAINNET=yes node scripts/deploy.js
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { concat, encodeAbiParameters, formatEther } from 'viem';
-import { loadConfig, makeClients, rawCodeInitCode, deterministicAddress, deploymentsPath, MAINNET, gasPriceOf } from '../lib/chain.js';
+import { concat, formatEther } from 'viem';
+import { loadConfig, makeClients, deploymentsPath, MAINNET, gasPriceOf } from '../lib/chain.js';
+import { deploymentPlan } from '../lib/address.js';
 import { artifact } from './lib/artifacts.js';
 
 const CLOSE_DELAY = BigInt(process.env.CLOSE_DELAY_SECONDS || 86_400);
@@ -19,21 +20,15 @@ const cfg = loadConfig({ ...process.env, MODE: process.env.MODE || 'fork', SKIP_
 const { pub, wallet, relayer } = makeClients(cfg);
 
 const helperRuntime = '0x' + readFileSync(new URL('../contracts/vendor/fireblocks-mldsa/f1600_170.hex', import.meta.url), 'utf8').trim();
-const enc = (types, values) => encodeAbiParameters(types.map((type) => ({ type })), values);
-
-const plan = [];
-const helperInit = rawCodeInitCode(helperRuntime);
-const helper = deterministicAddress(helperInit);
-plan.push({ name: 'f1600Helper', initCode: helperInit, address: helper });
-const verifierInit = concat([artifact('MLDSA44Verifier').bytecode, enc(['address'], [helper])]);
-const verifier = deterministicAddress(verifierInit);
-plan.push({ name: 'verifier', initCode: verifierInit, address: verifier });
-const factoryInit = concat([artifact('PQAgentFactory').bytecode, enc(['address', 'address'], [MAINNET.entryPoint, verifier])]);
-const factory = deterministicAddress(factoryInit);
-plan.push({ name: 'factory', initCode: factoryInit, address: factory });
-const channelInit = concat([artifact('PQPaymentChannel').bytecode, enc(['uint64'], [CLOSE_DELAY])]);
-const channel = deterministicAddress(channelInit);
-plan.push({ name: 'channel', initCode: channelInit, address: channel });
+const plan = deploymentPlan({
+	helperRuntime,
+	verifierBytecode: artifact('MLDSA44Verifier').bytecode,
+	factoryBytecode: artifact('PQAgentFactory').bytecode,
+	channelBytecode: artifact('PQPaymentChannel').bytecode,
+	entryPoint: MAINNET.entryPoint,
+	closeDelay: CLOSE_DELAY,
+});
+const [{ address: helper }, { address: verifier }, { address: factory }, { address: channel }] = plan;
 
 const chainId = await pub.getChainId();
 if (chainId !== 56) throw new Error(`expected chain 56, RPC reports ${chainId}`);

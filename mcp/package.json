@@ -1,0 +1,21 @@
+{
+  "name": "@nirholas/pq-agent-market",
+  "version": "1.0.0",
+  "description": "MCP server for post-quantum agent payments on BNB Smart Chain: verify ML-DSA-44 signatures and x402 pq-channel vouchers, derive PQ agent account addresses, build pq-channel terms.",
+  "type": "module",
+  "bin": { "pq-agent-market-mcp": "bin/mcp.js" },
+  "exports": { ".": "./mcp/server.js", "./package.json": "./package.json" },
+  "mcpName": "io.github.nirholas/pq-agent-market",
+  "engines": { "node": ">=20.10" },
+  "homepage": "https://github.com/nirholas/pq-agent-market#use-it-from-an-ai-agent",
+  "repository": { "type": "git", "url": "git+https://github.com/nirholas/pq-agent-market.git" },
+  "bugs": { "url": "https://github.com/nirholas/pq-agent-market/issues" },
+  "keywords": ["mcp", "mcp-server", "model-context-protocol", "post-quantum", "ml-dsa", "fips-204", "erc-4337", "x402", "bnb-chain", "bsc", "payment-channel", "ai-agents"],
+  "publishConfig": { "access": "public" },
+  "dependencies": {
+    "@nirholas/agent-api-kit": "^0.3.0",
+    "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.8.0",
+    "viem": "2.58.11"
+  }
+}

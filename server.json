@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nirholas/pq-agent-market",
+  "title": "Agent Market: post-quantum agent payments",
+  "description": "Verify ML-DSA-44 signatures and x402 pq-channel vouchers; derive PQ agent accounts on BNB Chain.",
+  "websiteUrl": "https://pq-agent-market.pages.dev/",
+  "repository": {
+    "url": "https://github.com/nirholas/pq-agent-market",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@nirholas/pq-agent-market",
+      "version": "1.0.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" }
+    }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://pq-agent-market.nirholas-api.workers.dev/mcp" }
+  ]
+}

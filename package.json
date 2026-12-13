@@ -6,13 +6,20 @@
   "engines": { "node": ">=22.5" },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test lib/*.test.js",
-    "fork": "node scripts/fork-e2e.js"
+    "test": "node --test lib/*.test.js mcp/*.test.js",
+    "fork": "node scripts/fork-e2e.js",
+    "mcp": "node bin/mcp.js",
+    "pack:mcp": "node scripts/pack-mcp.js",
+    "deploy:api": "wrangler deploy"
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",
     "@noble/post-quantum": "0.8.0",
     "three": "0.187.0",
     "viem": "2.58.11"
+  },
+  "devDependencies": {
+    "@nirholas/agent-api-kit": "^0.3.0",
+    "wrangler": "^4.173.1"
   }
 }
