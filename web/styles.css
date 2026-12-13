@@ -48,7 +48,7 @@ a:hover { text-decoration: underline; }
 /* panels */
 aside h2 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; }
 aside ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
-#feed { position: fixed; top: 16px; right: 16px; width: 340px; max-height: calc(100vh - 32px - 230px); padding: 12px 12px 6px; display: flex; flex-direction: column; }
+#feed { position: fixed; top: 16px; right: 16px; width: 330px; max-height: min(46vh, calc(100vh - 32px - 230px)); padding: 12px 12px 6px; display: flex; flex-direction: column; }
 #feed ol { flex: 1; mask-image: linear-gradient(to bottom, #000 80%, transparent); }
 #feed li, #settle li { display: grid; grid-template-columns: 58px 1fr; gap: 6px; padding: 5px 2px; font-size: 12.5px; line-height: 1.35; border-top: 1px solid var(--line); animation: in 0.35s ease-out; }
 #feed li:first-child, #settle li:first-child { border-top: 0; }

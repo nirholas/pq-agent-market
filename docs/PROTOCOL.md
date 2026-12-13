@@ -58,6 +58,9 @@ signed and verified but never settled). The client must show the mode visibly wh
 ```
 
 The client interpolates between ticks. The server walks agents at 1.3–1.6 m/s.
+`heading` is `atan2(dx, dz)` in radians: 0 faces +z, π/2 faces +x.
+Every tenth tick (every 2 s) each entry is a full `AgentState` (balances and stats included);
+clients merge whatever fields are present.
 
 ### `market` (one event per step of a purchase)
 
@@ -72,9 +75,12 @@ The client interpolates between ticks. The server walks agents at 1.3–1.6 m/s.
 | `voucher` | `target`, `payTo`, `amountUsd`, `cumulativeUsd`, `sigBytes` | the agent signed an ML-DSA-44 voucher (2,420 bytes) |
 | `paid` | `target`, `amountUsd`, `latencyMs` | the voucher verified and the data was served (HTTP 200) |
 | `data` | `target`, `summary` | one line describing what the agent learned |
-| `sale` | `sellerId`, `buyerId`, `amountUsd` | an agent's shop made a sale |
+| `sale` | `sellerId`, `buyerId`, `buyer`, `amountUsd` | an agent's shop made a sale (no `agentId`; `sellerId` is the shop owner) |
 | `settle` | `payer`, `payee`, `amountUsd`, `txHash`, `url`, `gasUsed` | vouchers were redeemed on-chain (a real BSC transaction) |
 | `userop` | `kind` (`deploy`, `deposit`, `register`), `userOpHash`, `txHash`, `url`, `gasUsed` | the agent's PQ wallet ran an ERC-4337 UserOperation |
 | `error` | `message` | something failed; shown, never hidden |
 
-`Settlement` in `/api/world/ledger` has the same fields as a `settle` event.
+`Settlement` in `/api/world/ledger` has `kind` (`redeem`, `deploy`, `deposit`), `payer`, `payee`,
+`payerName`, `payeeName`, `agentId`, `amountUsd`, `txHash`, `url`, `gasUsed`, `at`.
+`totals` is `{ settledUsd, settlements, gasSpentTodayBnb, stallSales, stallRevenueUsd }`.
+Shops carry `color` (the owning agent's). Agents queueing at the same counter stand 1.1 m apart.

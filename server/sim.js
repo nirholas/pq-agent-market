@@ -77,7 +77,8 @@ export class Sim {
 			const now = Date.now();
 			this.step((now - last) / 1000);
 			last = now;
-			if (++n % 2 === 0) this.bus.send('tick', { t: now, agents: [...this.agents.values()].map((a) => this.agentState(a, false)) });
+			// every 2nd step (5 Hz) positions; every 20th (each 2 s) full state incl. balances and stats
+			if (++n % 2 === 0) this.bus.send('tick', { t: now, agents: [...this.agents.values()].map((a) => this.agentState(a, n % 20 === 0)) });
 		}, 100);
 		for (const a of this.agents.values()) this.brain(a).catch((e) => this.bus.market({ type: 'error', agentId: a.def.id, message: `brain stopped: ${e.message}` }));
 		setInterval(() => {

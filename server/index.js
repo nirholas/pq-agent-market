@@ -97,7 +97,13 @@ function ledger(limit) {
 			gasUsed: r.gas_used,
 			at: r.at,
 		})),
-		totals: { gasSpentTodayBnb: Number(settler.gasSpentToday()) / 1e18, stallSales: market.stats.stallSales, stallRevenueUsd: market.stats.stallRevenueUsd },
+		totals: {
+			gasSpentTodayBnb: Number(settler.gasSpentToday()) / 1e18,
+			settledUsd: store.settledTotal(),
+			settlements: store.settlementCount('redeem'),
+			stallSales: market.stats.stallSales,
+			stallRevenueUsd: market.stats.stallRevenueUsd,
+		},
 	};
 }
 

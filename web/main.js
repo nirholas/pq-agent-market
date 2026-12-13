@@ -42,15 +42,22 @@ controls.addEventListener('start', () => {
 });
 controls.addEventListener('end', () => (lastInteract = performance.now()));
 
+let cinematicStarted = false;
 function cinematic(t) {
-	// A slow drift up and down the street, rising and falling, always looking
-	// a little ahead along the market.
-	const u = t * 0.018;
-	const z = Math.sin(u) * 30;
-	camGoal.set(Math.sin(u * 1.7) * 4.2 + 1.5, 6.5 + Math.sin(u * 2.3) * 2.6, z - 13 * Math.cos(u) * 0.2 - 12);
-	const tz = Math.sin(u + 0.35) * 30;
-	lookTarget.lerp(new THREE.Vector3(Math.sin(u * 0.9) * 2.5, 1.6, tz), 0.03);
-	camera.position.lerp(camGoal, 0.02);
+	// A slow crane shot up and down the street: low over the cobbles, rising to
+	// clear the fountain, always looking a little ahead along the market.
+	const u = t * 0.014;
+	const z = Math.sin(u) * 34;
+	const lift = 4.5 * Math.exp(-((z / 8) ** 2));
+	camGoal.set(Math.sin(u * 0.7 + 1) * 3.2, 4.2 + Math.sin(u * 1.3) * 1.6 + lift, z);
+	const ahead = new THREE.Vector3(Math.sin(u * 0.5) * 1.2, 1.4, Math.sin(u + 0.42) * 34 + Math.sign(Math.cos(u)) * 4);
+	if (!cinematicStarted) {
+		cinematicStarted = true;
+		lookTarget.copy(ahead);
+		camera.position.copy(camGoal);
+	}
+	lookTarget.lerp(ahead, 0.03);
+	camera.position.lerp(camGoal, 0.025);
 	camera.lookAt(lookTarget);
 }
 
@@ -224,7 +231,7 @@ const handlers = {
 			case 'data':
 				if (ev.summary) ui.speech(ev.agentId, ev.summary, 5200);
 				a?.gesture('read');
-				ui.feedItem(ev, `<b>${name}</b> learned: ${esc(ev.summary)}`, 'data');
+				ui.feedItem(ev, `<b>${name}</b>: “${esc(ev.summary)}”`, 'data');
 				break;
 			case 'sale': {
 				const seller = agents.get(ev.sellerId);
@@ -306,15 +313,18 @@ if (MOCK) {
 	}).catch(() => {});
 }
 
-const clock = new THREE.Clock();
+const clock = new THREE.Timer();
+clock.connect?.(document);
 let elapsed = 0;
 let frozen = false; // debugging/screenshots only: stop rendering so a capture can complete
-function frame() {
+function frame(ts) {
+	clock.update(ts);
 	if (frozen) {
 		requestAnimationFrame(frame);
 		return;
 	}
-	const dt = Math.min(clock.getDelta(), 0.1);
+	const rawDt = Math.min(clock.getDelta(), 1);
+	const dt = Math.min(rawDt, 0.1);
 	elapsed += dt;
 	const renderT = serverNow() - INTERP_DELAY;
 	for (const a of agents.values()) a.update(dt, renderT);
@@ -330,7 +340,7 @@ function frame() {
 	}
 
 	world.update(dt, elapsed);
-	effects.update(dt);
+	effects.update(rawDt); // wall-clock, so effects fade on time even on slow frames
 	renderer.render(scene, camera);
 	ui.updateTags(agents, camera, window.innerWidth, window.innerHeight, selectedId);
 	requestAnimationFrame(frame);
@@ -346,7 +356,6 @@ window.__market = {
 	},
 	freeze(on = true) {
 		frozen = on;
-		if (!on) clock.getDelta();
 	},
 	// for screenshots and debugging: park the camera at a fixed view
 	view(pos, target) {

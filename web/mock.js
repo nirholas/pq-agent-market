@@ -61,7 +61,10 @@ export function connectMock(handlers) {
 	let unsettled = [];
 
 	function planPath(a, dest) {
-		const lane = WORLD.lanes[dest[0] < 0 ? 0 : 1];
+		// spread agents so two never share a walking line or a queue spot
+		const k = agents.indexOf(a) - 2;
+		dest = [dest[0] - Math.sign(dest[0]) * Math.abs(k) * 0.25, dest[1] + k * 0.6];
+		const lane = WORLD.lanes[dest[0] < 0 ? 0 : 1] + k * 0.35;
 		const pts = [];
 		if (Math.abs(a.pos[0] - lane) > 0.3) pts.push([lane, a.pos[1]]);
 		pts.push([lane, dest[1]]);
@@ -138,7 +141,8 @@ export function connectMock(handlers) {
 				unsettled.push({ payer: a.address, payee: job.payTo, amountUsd: job.price });
 			}],
 			[3200, () => {
-				const line = job.kind === 'stall' ? pick(LINES[job.target]) : `Bought ${shops.find((s) => s.id === job.target).product}`;
+				const shop = shops.find((s) => s.id === job.target);
+				const line = job.kind === 'stall' ? pick(LINES[job.target]) : `${shop?.product} from ${shop?.name}: worth it`;
 				a.speech = line;
 				emit({ type: 'data', agentId: a.id, target: job.target, summary: line });
 			}],

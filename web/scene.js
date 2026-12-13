@@ -136,7 +136,7 @@ export function createScene(canvas) {
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 0.95;
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.shadowMap.type = THREE.PCFShadowMap;
 
 	const scene = new THREE.Scene();
 	const fogColor = new THREE.Color('#c9d6e2');
@@ -243,10 +243,13 @@ export function createScene(canvas) {
 	plazaRing.position.y = 0.016;
 	statics.add(shadowed(plazaRing, false, true));
 
-	const fountain = buildFountain(statics, stone, mats);
+	const fountainStone = mats.plaster2.clone();
+	fountainStone.color = new THREE.Color('#d6cdbd');
+	const fountain = buildFountain(statics, fountainStone, mats);
 
 	// Buildings both sides.
 	const windows = buildBuildings(statics, mats, trim, minZ - 14, maxZ + 14);
+	buildSkyline(statics, mats, minZ - 14, maxZ + 14);
 
 	// Stalls (three.ws endpoints) and agent shops.
 	const stallMeshes = new Map();
@@ -363,13 +366,15 @@ function buildFountain(parent, stone, mats) {
 
 function buildBuildings(parent, mats, trim, z0, z1) {
 	const rand = rng(1729);
-	const glass = new THREE.MeshStandardMaterial({ color: '#28323c', roughness: 0.08, metalness: 0.9, envMapIntensity: 1.2 });
+	const glass = new THREE.MeshPhysicalMaterial({ color: '#1c252e', roughness: 0.06, metalness: 0.15, clearcoat: 1, envMapIntensity: 0.55 });
+	const shopGlass = new THREE.MeshPhysicalMaterial({ color: '#33414d', roughness: 0.05, metalness: 0.1, clearcoat: 1, envMapIntensity: 0.7 });
 	const frameMat = new THREE.MeshStandardMaterial({ color: '#f2ede4', roughness: 0.6 });
 	const shutterMats = ['#35594a', '#5a3b2e', '#2f4b66', '#6b6a3a'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
-	const winGeo = new THREE.BoxGeometry(1.15, 1.6, 0.06);
+	const winGeo = new THREE.BoxGeometry(1.12, 1.56, 0.02);
 	const frameGeo = new THREE.BoxGeometry(1.4, 1.85, 0.08);
 	const sillGeo = new THREE.BoxGeometry(1.55, 0.1, 0.28);
 	const shutterGeo = new THREE.BoxGeometry(0.55, 1.65, 0.05);
+	const roofMat = new THREE.MeshStandardMaterial({ color: '#5d5752', roughness: 0.95 });
 	const wins = [];
 	const shutters = [];
 
@@ -407,14 +412,22 @@ function buildBuildings(parent, mats, trim, z0, z1) {
 				for (let c = 0; c < cols; c++) {
 					const wz = z + w / 2 + (c - (cols - 1) / 2) * 2.1;
 					const wy = f * floorH + 1.65;
-					wins.push({ x: side * (facadeX - 0.01), y: wy, z: wz, side });
-					if (hasShutters) shutters.push({ x: side * (facadeX - 0.03), y: wy, z: wz, side, mat: shutter });
+					wins.push({ x: side * facadeX, y: wy, z: wz, side });
+					if (hasShutters) shutters.push({ x: side * facadeX, y: wy, z: wz, side, mat: shutter });
 				}
 			}
 			// ground floor: a darker shop window strip behind the stalls
-			const gf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.2, Math.max(1, w - 2.2)), glass);
-			gf.position.set(side * (facadeX - 0.02), 1.5, z + w / 2);
+			const gfW = Math.max(1, w - 2.2);
+			const gfFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.5, gfW + 0.3), trim);
+			gfFrame.position.set(side * (facadeX - 0.01), 1.55, z + w / 2); // 1 cm proud of the wall
+			parent.add(shadowed(gfFrame, false, true));
+			const gf = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.2, gfW), shopGlass);
+			gf.position.set(side * (facadeX - 0.065), 1.5, z + w / 2);
 			parent.add(gf);
+			// roof slab
+			const roof = new THREE.Mesh(new THREE.BoxGeometry(d, 0.25, w - 0.08), roofMat);
+			roof.position.set(side * (facadeX + d / 2), h + 0.1, z + w / 2);
+			parent.add(shadowed(roof, false, true));
 			z += w;
 			k++;
 		}
@@ -434,17 +447,53 @@ function buildBuildings(parent, mats, trim, z0, z1) {
 		parent.add(m);
 		return m;
 	};
-	inst(frameGeo, frameMat, wins, -0.02);
-	inst(winGeo, glass, wins, -0.06);
-	inst(sillGeo, frameMat, wins, -0.12, -0.95, true);
+	// offsets are outward from the facade (positive = toward the street)
+	inst(frameGeo, frameMat, wins, -0.01);
+	inst(winGeo, glass, wins, 0.035);
+	inst(sillGeo, frameMat, wins, 0.12, -0.95, true);
 	for (const mat of shutterMats) {
 		const list = shutters.filter((s) => s.mat === mat);
 		if (!list.length) continue;
 		const left = list.map((s) => ({ ...s, z: s.z - 0.98 }));
 		const right = list.map((s) => ({ ...s, z: s.z + 0.98 }));
-		inst(shutterGeo, mat, left.concat(right), -0.04);
+		inst(shutterGeo, mat, left.concat(right), 0.03);
 	}
 	return null;
+}
+
+// Taller blocks behind the street and across both ends, so the market reads
+// as part of a town rather than a strip on an empty plane.
+function buildSkyline(parent, mats, z0, z1) {
+	const rand = rng(4242);
+	const tints = mats.plasterTints.concat(mats.plaster2Tints);
+	const roofMat = new THREE.MeshStandardMaterial({ color: '#57524e', roughness: 0.95 });
+	const add = (x, z, w, d, h, mat) => {
+		const tile = mat === mats.brick ? 2.2 : 3.2;
+		const b = new THREE.Mesh(boxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, tile), mat);
+		b.position.set(x, h / 2, z);
+		parent.add(shadowed(b, true, true));
+		const r = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.3, d + 0.3), roofMat);
+		r.position.set(x, h + 0.15, z);
+		parent.add(r);
+	};
+	for (const side of [-1, 1]) {
+		for (let z = z0 - 10; z < z1 + 10; ) {
+			const w = 8 + rand() * 8;
+			const h = 14 + rand() * 12;
+			add(side * (22 + rand() * 4), z + w / 2, 9, w - 0.5, h, rand() < 0.3 ? mats.brick : tints[Math.floor(rand() * tints.length)]);
+			z += w;
+		}
+	}
+	// close both ends of the street with a row of facades, leaving it framed
+	for (const end of [-1, 1]) {
+		let x = -26;
+		while (x < 26) {
+			const w = 7 + rand() * 5;
+			const h = 9 + rand() * 7;
+			add(x + w / 2, end * (z1 + 14), w - 0.3, 10, h, rand() < 0.35 ? mats.brick : tints[Math.floor(rand() * tints.length)]);
+			x += w;
+		}
+	}
 }
 
 // ── stalls & shops ───────────────────────────────────────────────────────

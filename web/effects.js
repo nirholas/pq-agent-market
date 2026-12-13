@@ -26,7 +26,7 @@ export class Effects {
 		this.glow = glowTexture();
 		this.coinGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.025, 24);
 		this.coinMat = new THREE.MeshStandardMaterial({ color: '#f3c14b', metalness: 1, roughness: 0.25, emissive: '#7a5200', emissiveIntensity: 0.6 });
-		this.pillarGeo = new THREE.CylinderGeometry(0.5, 0.5, 30, 24, 1, true);
+		this.pillarGeo = new THREE.CylinderGeometry(0.28, 0.6, 16, 24, 1, true);
 	}
 
 	/** Coin arc from `from` to `to` (Vector3s), with a sprite trail. */
@@ -74,14 +74,14 @@ export class Effects {
 	pillar(at, color = '#f3c14b') {
 		const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 		const m = new THREE.Mesh(this.pillarGeo, mat);
-		m.position.set(at.x, 15, at.z);
+		m.position.set(at.x, 8, at.z);
 		this.scene.add(m);
 		this.items.push({
 			kind: 'pillar', g: m, t: 0,
 			update(dt) {
 				this.t += dt;
 				const u = this.t / 3.2;
-				mat.opacity = u < 0.15 ? (u / 0.15) * 0.35 : 0.35 * Math.max(0, 1 - (u - 0.15) / 0.85);
+				mat.opacity = u < 0.15 ? (u / 0.15) * 0.22 : 0.22 * Math.max(0, 1 - (u - 0.15) / 0.85);
 				m.scale.x = m.scale.z = 1 + u * 0.6;
 				return u < 1;
 			},
