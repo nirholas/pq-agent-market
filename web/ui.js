@@ -29,7 +29,8 @@ export class Overlay {
 	}
 
 	setChain(chain) {
-		this.explorer = chain?.explorer || this.explorer;
+		// fork and dry runs have no explorer: their transactions do not exist on BscScan
+		if (chain) this.explorer = chain.explorer || null;
 		this.mode = chain?.mode || 'unknown';
 		const badge = $('#mode-badge');
 		const labels = { mainnet: 'BSC mainnet', fork: 'BSC mainnet fork (test)', dry: 'Dry run · no chain', mock: 'MOCK DATA · offline demo' };
@@ -139,7 +140,7 @@ export class Overlay {
 	}
 
 	txLink(ev) {
-		const url = ev.url || (ev.txHash && this.mode !== 'mock' && !ev.mock ? `${this.explorer}/tx/${ev.txHash}` : null);
+		const url = ev.url || (ev.txHash && this.explorer && this.mode !== 'mock' && !ev.mock ? `${this.explorer}/tx/${ev.txHash}` : null);
 		const label = short(ev.txHash);
 		if (ev.mock || this.mode === 'mock') return `<span class="mock-tx" title="mock: not a real transaction">${esc(label)} (mock)</span>`;
 		return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>` : esc(label);
@@ -169,7 +170,7 @@ export class Overlay {
 			return;
 		}
 		const s = agent.state;
-		const addr = s.address ? `<a href="${esc(this.explorer)}/address/${esc(s.address)}" target="_blank" rel="noopener">${esc(short(s.address))} ↗</a>` : '—';
+		const addr = s.address ? (this.explorer ? `<a href="${esc(this.explorer)}/address/${esc(s.address)}" target="_blank" rel="noopener">${esc(short(s.address))} ↗</a>` : esc(short(s.address))) : '—';
 		$('#card-body').innerHTML = `
 			<h3><i style="background:${esc(s.color)}"></i>${esc(s.name)}</h3>
 			<p class="state">${esc(s.state || '')}${s.target ? ` · ${esc(s.target)}` : ''}</p>
