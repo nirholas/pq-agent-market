@@ -20,9 +20,18 @@ const TYPES = {
 };
 
 const port = Number(process.argv[2] || process.env.PORT || 5173);
+// Local by default; set HOST=0.0.0.0 to show it to other devices on the network.
+const host = process.env.HOST || '127.0.0.1';
 createServer(async (req, res) => {
 	const url = new URL(req.url, 'http://x');
-	let p = decodeURIComponent(url.pathname);
+	let p;
+	try {
+		p = decodeURIComponent(url.pathname);
+	} catch {
+		// A malformed %-escape would otherwise be an unhandled rejection, which exits Node.
+		res.writeHead(400, { 'content-type': 'text/plain' });
+		return res.end('bad path');
+	}
 	if (p === '/') p = '/index.html';
 	for (const [prefix, dir] of MOUNTS) {
 		if (!p.startsWith(prefix)) continue;
@@ -40,4 +49,4 @@ createServer(async (req, res) => {
 	}
 	res.writeHead(404, { 'content-type': 'text/plain' });
 	res.end('not found');
-}).listen(port, () => console.log(`world client on http://localhost:${port}/?mock=1`));
+}).listen(port, host, () => console.log(`world client on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/?mock=1`));
