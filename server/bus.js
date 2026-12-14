@@ -1,8 +1,10 @@
 // Fan-out of world events to Server-Sent Events viewers (docs/PROTOCOL.md).
+const MAX_BUFFERED = 1 << 20;
 const json = (v) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x));
 
 export class Bus {
-	constructor({ history = 60 } = {}) {
+	constructor({ history = 60, maxClients = 1000 } = {}) {
+		this.maxClients = maxClients;
 		this.clients = new Set();
 		this.recent = [];
 		this.history = history;
@@ -29,11 +31,22 @@ export class Bus {
 
 	_write(chunk) {
 		for (const res of this.clients) {
-			if (!res.writableEnded) res.write(chunk);
+			if (res.writableEnded) continue;
+			// A viewer that stops reading would make the server buffer every event for it.
+			if (res.writableLength > MAX_BUFFERED) {
+				this.clients.delete(res);
+				res.destroy();
+				continue;
+			}
+			res.write(chunk);
 		}
 	}
 
 	attach(req, res, snapshot) {
+		if (this.clients.size >= this.maxClients) {
+			res.writeHead(503, { 'content-type': 'application/json', 'retry-after': '30' });
+			return res.end('{"error":"too many viewers, retry shortly"}');
+		}
 		res.writeHead(200, {
 			'content-type': 'text/event-stream; charset=utf-8',
 			'cache-control': 'no-cache, no-transform',

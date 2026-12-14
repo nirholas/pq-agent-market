@@ -12,6 +12,7 @@ import { randomBytes } from '@noble/hashes/utils.js';
 import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';
+import { publicError } from '../lib/public-error.js';
 import { ChannelSeller } from '../lib/x402-pq.js';
 import { forkMintUsdc, treasuryUsdc } from '../lib/funding.js';
 import { STALLS } from '../shared/world.js';
@@ -129,7 +130,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 async function serveStatic(res, baseDir, rel) {
 	const base = resolve(ROOT, baseDir);
-	const file = resolve(base, normalize(decodeURIComponent(rel)).replace(/^([/\\])+/, ''));
+	let decoded;
+	try {
+		decoded = decodeURIComponent(rel);
+	} catch {
+		return send(res, 400, { error: 'bad path' });
+	}
+	const file = resolve(base, normalize(decoded).replace(/^([/\\])+/, ''));
 	if (file !== base && !file.startsWith(base + sep)) return send(res, 403, { error: 'forbidden' });
 	let target = file;
 	try {
@@ -168,7 +175,8 @@ const server = http.createServer(async (req, res) => {
 		if (p.startsWith('/docs/')) return await serveStatic(res, 'docs', p.slice('/docs/'.length));
 		return await serveStatic(res, 'web', p === '/' ? 'index.html' : p.slice(1));
 	} catch (e) {
-		if (!res.headersSent) send(res, 500, { error: 'internal', message: e.message });
+		console.error(`${req.method} ${p}:`, e);
+		if (!res.headersSent) send(res, 500, { error: 'internal', message: publicError(e) });
 	}
 });
 

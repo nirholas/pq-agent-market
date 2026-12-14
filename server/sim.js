@@ -3,6 +3,7 @@
 // request with a real ML-DSA-44 voucher, made over HTTP to this server.
 import { WORLD, STALLS, SHOP_SLOTS, frontOf } from '../shared/world.js';
 import { payingFetch } from '../lib/x402-pq.js';
+import { publicError } from '../lib/public-error.js';
 import { usd, addUsd } from '../lib/chain.js';
 import { digest, reaction } from './products.js';
 
@@ -80,7 +81,7 @@ export class Sim {
 			// every 2nd step (5 Hz) positions; every 20th (each 2 s) full state incl. balances and stats
 			if (++n % 2 === 0) this.bus.send('tick', { t: now, agents: [...this.agents.values()].map((a) => this.agentState(a, n % 20 === 0)) });
 		}, 100);
-		for (const a of this.agents.values()) this.brain(a).catch((e) => this.bus.market({ type: 'error', agentId: a.def.id, message: `brain stopped: ${e.message}` }));
+		for (const a of this.agents.values()) this.brain(a).catch((e) => this.bus.market({ type: 'error', agentId: a.def.id, message: `brain stopped: ${publicError(e)}` }));
 		setInterval(() => {
 			for (const a of this.agents.values()) a.bank.refresh().catch(() => {});
 		}, 30_000).unref();
@@ -153,7 +154,7 @@ export class Sim {
 			} catch (e) {
 				a.state = 'idle';
 				this.say(a, 'Something went wrong, retrying soon.', 5000);
-				this.bus.market({ type: 'error', agentId: a.def.id, message: e.message });
+				this.bus.market({ type: 'error', agentId: a.def.id, message: publicError(e) });
 				await sleep(rand(15_000, 25_000));
 			}
 			await sleep(rand(1500, 4000));

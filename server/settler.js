@@ -6,6 +6,7 @@ import { formatEther, decodeErrorResult } from 'viem';
 import { CHANNEL_ABI } from '../lib/x402-pq.js';
 import { artifact } from '../scripts/lib/artifacts.js';
 import { txUrl, usd, toWei, gasPriceOf } from '../lib/chain.js';
+import { publicError } from '../lib/public-error.js';
 
 const CHANNEL_ERRORS = artifact('PQPaymentChannel').abi;
 
@@ -105,5 +106,5 @@ function decode(e) {
 			return decodeErrorResult({ abi: CHANNEL_ERRORS, data }).errorName;
 		} catch {}
 	}
-	return e?.shortMessage || e?.message || String(e);
+	return publicError(e);
 }

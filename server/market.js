@@ -4,6 +4,7 @@ import { STALLS } from '../shared/world.js';
 import { paymentRequirements, paymentRequiredBody, PaymentError } from '../lib/x402-pq.js';
 import { toWei, usd, addUsd } from '../lib/chain.js';
 import { digest } from './products.js';
+import { publicError } from '../lib/public-error.js';
 
 const UPSTREAM_TTL_MS = 30_000;
 
@@ -96,7 +97,7 @@ export class Market {
 			body = await produce();
 		} catch (e) {
 			const status = e instanceof PaymentError ? e.status : 502;
-			return send(res, status, { error: e.code || 'upstream_failed', message: e.message });
+			return send(res, status, { error: e.code || 'upstream_failed', message: publicError(e) });
 		}
 		let paid;
 		try {
@@ -105,7 +106,8 @@ export class Market {
 			if (e instanceof PaymentError) {
 				return send(res, e.status, { ...paymentRequiredBody(requirement, e.code), code: e.code, message: e.message, ...e.extra });
 			}
-			return send(res, 500, { error: 'verify_failed', message: e.message });
+			console.error(`verify ${requirement.resource}:`, e);
+			return send(res, 500, { error: 'verify_failed', message: publicError(e) });
 		}
 		onPaid(paid);
 		this.settler.note(paid.payer, paid.payee, paid.token);
