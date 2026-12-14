@@ -110,6 +110,20 @@ aside ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 	.stats { gap: 10px; }
 }
 
+/* Phones: the side-by-side header and feed left the header ~90px wide, so the text went one word
+   per line and the stats overlapped. Stack them: header on top, feed along the bottom. */
+@media (max-width: 560px) {
+	#top { top: 8px; left: 8px; right: 8px; max-width: none; padding: 10px 12px; }
+	#top h1 { font-size: 18px; }
+	#top .explain { font-size: 12px; margin: 6px 0 8px; }
+	.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+	.stats dt { font-size: 9.5px; letter-spacing: 0.3px; }
+	.stats dd { font-size: 15px; }
+	#feed { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 30vh; }
+	#agent-card { left: 8px; right: 8px; width: auto; bottom: calc(30vh + 16px); }
+	#hint { display: none; }
+}
+
 /* Shown when WebGL is unavailable (web/main.js createSceneOrExplain). */
 #no-webgl {
 	position: fixed;
