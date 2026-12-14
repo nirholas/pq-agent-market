@@ -52,6 +52,7 @@ export class Settler {
 	 * delay passes). The close check costs one read per waiting channel, capped per sweep.
 	 */
 	async sweep() {
+		if (this.cfg.mode === 'dry') return; // nothing settles without a chain
 		let checks = 0;
 		for (const row of this.store.unredeemed()) {
 			if (Date.now() - row.updated_at >= this.maxAgeMs) this.enqueue(row);

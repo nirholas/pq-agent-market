@@ -54,3 +54,14 @@ test('a channel whose payer is closing is redeemed even over budget, and the swe
 	assert.equal(events.find((e) => e.type === 'settle')?.amountUsd, 0.01);
 	assert.equal(store.unredeemed().length, 0);
 });
+
+test('dry mode never tries to settle, even with old vouchers on disk', async () => {
+	const store = new Store(':memory:');
+	store.acceptIn(PAYER, PAYEE, TOKEN, 0n, 10n ** 16n, '0x' + 'ab'.repeat(2420));
+	store.db.exec('UPDATE vouchers_in SET updated_at = 0'); // a day-old voucher
+	const events = [];
+	const settler = new Settler({ cfg: { mode: 'dry', contracts: {} }, clients: { pub: null, wallet: null, sendLocked: (fn) => fn() }, store, bus: { market: (e) => events.push(e) }, nameOf: (a) => a, env: {} });
+	await settler.sweep();
+	await settler.queue;
+	assert.deepEqual(events, []);
+});
