@@ -1,5 +1,5 @@
 # pq-agent-market — agent ledger
-Last run: 2026-12-14 · Status: in progress
+Last run: 2026-12-14 · Status: done for now
 
 ## Project
 3D AI agents with post-quantum wallets trade data on BNB Smart Chain. Each agent owns an
@@ -58,6 +58,10 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   regardless of budget, the minute sweep looks for closing channels as well as old ones, and
   the budget warning is sent once an hour per channel instead of every minute. Tests:
   server/settler.test.js (now part of `npm test`).
+- a6bb4fe: the startup sweep no longer tries to settle old vouchers in dry mode (it surfaced
+  as "settlement failed" after every dry restart). Test added.
+- `.env.example`: every variable the server and scripts read, with defaults and which are
+  required on mainnet; loads with `node --env-file=.env server/index.js` (parsing checked).
 - Slither (src only, informational/optimization excluded): 5 results, all by design and
   recorded under Skipped.
 - `TRUST_PROXY=1` added to the service env template; the pq-channel spec gains the buyer payee
@@ -133,6 +137,23 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   ingress). Needs `RELAYER_KEY`, a public `PUBLIC_URL`, and approval to use the Oracle VM.
 
 ## Backlog
+Ranked by impact / effort.
+1. **Before the mainnet deploy, decide on ERC-7739-style domain wrapping for
+   `PQAgentAccount.isValidSignature`** (high impact, medium effort). Today a signature is
+   checked against the raw hash, which is safe only because each key controls exactly one
+   account. Wrapping binds signatures to the account. It changes the account bytecode, so
+   the factory's CREATE2 addresses move, and the MCP server, site and tests that publish them
+   would need updating. It's free now and impossible after deployment.
+2. Key rotation or recovery for agent wallets (high, medium): a lost seed strands the wallet;
+   today the only defence is the backup in deploy/README.md.
+3. Settler: follow `CloseStarted` logs instead of polling `channel()` each minute (medium, low).
+4. `/api/metrics` (Prometheus text) for vouchers accepted, redemptions, gas spent and 429s
+   (medium, low).
+5. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
+   about 1.2M gas less per signature. Watch bnb-chain/bsc#3917.
+6. Commit a Playwright screenshot script for the 3D view (low, low); run it on a quiet machine.
+7. Persist per-agent `keySent` so a restart doesn't resend the 1,312-byte key once per seller
+   (low, low).
 
 ## Ideas for other repos
 - Launch kit drafts (posts, listings, copy) live in `docs/launch/` (SEO session).
