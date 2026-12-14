@@ -39,6 +39,7 @@ for (const f of FILES) {
 	mkdirSync(new URL(f.slice(0, f.lastIndexOf('/') + 1), out), { recursive: true });
 	cpSync(new URL(f, root), new URL(f, out));
 }
-writeFileSync(new URL('package.json', out), `${JSON.stringify({ ...manifest, files: FILES.filter((f) => f !== 'mcp/package.json').concat('mcp/package.json', 'README.md') }, null, 2)}\n`);
+writeFileSync(new URL('package.json', out), `${JSON.stringify({ ...manifest, files: FILES.filter((f) => f !== 'mcp/package.json').concat('mcp/package.json', 'README.md', 'LICENSE') }, null, 2)}\n`);
 cpSync(new URL('mcp/README.md', root), new URL('README.md', out));
-console.log(`dist-npm/: ${manifest.name}@${manifest.version}, ${FILES.length + 2} files`);
+cpSync(new URL('LICENSE', root), new URL('LICENSE', out));
+console.log(`dist-npm/: ${manifest.name}@${manifest.version}, ${FILES.length + 3} files`);

@@ -15,10 +15,24 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
 ### Security
 - The buyer pins the voucher's EIP-712 domain. Public errors no longer contain RPC URLs, and
   caches are bounded.
+- After an `insufficient_increment` error the buyer resyncs its running total only upward and
+  only up to the total it just signed; a seller could previously inflate it and redeem the whole
+  deposit for one call.
+- The systemd unit is sandboxed (UMask 0077, ProtectHome, an empty capability set, and more).
+
+### Changed
+- Licensed under MIT.
+- MCP package 1.0.2: odd-length hex and totals above uint256 get clear errors instead of raw
+  library messages; ships the x402 fixes above and the LICENSE file.
 
 ### Fixed
 - Exact USD running totals in the ledger and agent stats.
 - `@noble/hashes` 2.x subpath imports (MCP package 1.0.1).
+- The mainnet service started and immediately exited (`CONFIRM_MAINNET` missing from the env
+  template), and the install steps could not write `node_modules` or `data/`.
+- The 3D client explains a missing WebGL instead of stopping, and the phone layout no longer
+  squeezes the header to a 90 px column.
+- `web/dev-server.mjs` no longer exits on a malformed URL and listens on localhost by default.
 - `setup.sh` keeps Foundry `out`/`cache` and `node_modules` in `DEPS_DIR`, re-links them after a
   wipe, and pins forge-std v1.18.0.
 
