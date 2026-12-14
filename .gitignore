@@ -10,3 +10,4 @@ secrets/
 web/assets/**/*.tmp
 dist-npm/
 .wrangler/
+.deps/
