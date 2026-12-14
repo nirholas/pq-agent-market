@@ -249,6 +249,6 @@ server.listen(PORT, HOST, () => {
 	console.log(`Agent Market (${cfg.mode}) on http://${HOST}:${PORT}  public ${cfg.publicUrl}`);
 	for (const a of agents.values()) console.log(`  ${a.def.name.padEnd(4)} ${a.wallet.address} ${addressUrl(cfg, a.wallet.address) || ''}`);
 	sim.start();
-	settler.sweep();
+	settler.sweep().catch(() => {});
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));

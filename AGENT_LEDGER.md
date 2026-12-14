@@ -52,6 +52,16 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   depositing or signing. `payingFetch` gains `expectPayTo`.
 - F6 · lib/store.js: `PRAGMA busy_timeout = 5000`. A second writer on the market database (a
   script, a second instance) failed at once with "database is locked".
+- F7 · server/settler.js: with the daily gas budget spent, every redemption waited "until
+  tomorrow", even for a channel whose payer had called `startClose`. Such a payer can withdraw
+  unredeemed funds when the one-day close delay ends. Closing channels are now redeemed
+  regardless of budget, the minute sweep looks for closing channels as well as old ones, and
+  the budget warning is sent once an hour per channel instead of every minute. Tests:
+  server/settler.test.js (now part of `npm test`).
+- Slither (src only, informational/optimization excluded): 5 results, all by design and
+  recorded under Skipped.
+- `TRUST_PROXY=1` added to the service env template; the pq-channel spec gains the buyer payee
+  and price checks and a "Seller operations" section.
 - By the "10k+ changes strategy" session (it stopped working here and asked to be recorded):
   c681689 setup.sh re-points every dependency link after a scratch wipe, installs npm into
   DEPS_DIR, pins forge-std v1.18.0. 6a259b9 buyer pins the voucher's EIP-712 channel, chain
@@ -87,6 +97,9 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - SEO session: static site check (one h1 per page, JSON-LD parses, no broken internal links),
   README links and anchors, live MCP endpoint answers tools/list (npm 1.0.1).
 
+- Slither 0.11 on contracts/src: 5 results, triaged below; no contract change needed.
+- F7: `node --test server/settler.test.js` 2/2.
+
 ## Failed
 - Full 3D screenshots on this shared box: SwiftShader starves the page under load (screenshot
   timeouts, also seen by the 10k session). The 3D view was last checked visually on 2026-12-13
@@ -95,6 +108,11 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 ## Skipped
 - CI → the SEO session added a workflow (01e3873), but GitHub Actions is billing-locked on this
   account, so it won't run until billing is fixed. Tests were run locally instead.
+- Slither results, by design: arbitrary-send-eth and calls-loop (the wallet's execute and
+  executeBatch, callable only by the EntryPoint after an ML-DSA check); unused-return of
+  Create2.deploy (address computed beforehand); missing zero-check on pkBlob (the factory always
+  passes a deployed blob); timestamp in withdraw (one-day delay, block-time skew is
+  irrelevant). Changing the contracts would also move the pinned CREATE2 addresses.
 - `web/` XSS → audited every innerHTML sink (`web/ui.js`, `web/main.js`): all upstream and
   server text is escaped or set with `textContent`. Nothing to fix.
 

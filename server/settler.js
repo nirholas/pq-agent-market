@@ -25,7 +25,8 @@ export class Settler {
 		this.budgetWei = BigInt(Math.round(Number(env.GAS_BUDGET_BNB_PER_DAY || 0.01) * 1e18));
 		this.queue = Promise.resolve();
 		this.pending = new Set();
-		if (cfg.mode !== 'dry') setInterval(() => this.sweep(), 60_000).unref();
+		this.warned = new Map();
+		if (cfg.mode !== 'dry') setInterval(() => this.sweep().catch(() => {}), 60_000).unref();
 	}
 
 	gasSpentToday() {
@@ -45,9 +46,25 @@ export class Settler {
 		if (row.since_redeem >= this.every || unredeemed >= this.minWei) this.enqueue(row);
 	}
 
-	sweep() {
+	/**
+	 * Every minute: settle channels whose oldest voucher is old enough, and any channel
+	 * whose payer has started a close (it could withdraw unredeemed funds once the close
+	 * delay passes). The close check costs one read per waiting channel, capped per sweep.
+	 */
+	async sweep() {
+		let checks = 0;
 		for (const row of this.store.unredeemed()) {
 			if (Date.now() - row.updated_at >= this.maxAgeMs) this.enqueue(row);
+			else if (checks++ < 50 && (await this._closing(row))) this.enqueue(row);
+		}
+	}
+
+	async _closing(row) {
+		try {
+			const c = await this.pub.readContract({ address: this.cfg.contracts.channel, abi: CHANNEL_ABI, functionName: 'channel', args: [row.payer, row.payee, row.token] });
+			return c.closeAt !== 0n;
+		} catch {
+			return false; // unknown: the next sweep asks again
 		}
 	}
 
@@ -62,8 +79,14 @@ export class Settler {
 	async _redeem(stale) {
 		const row = this.store.getIn(stale.payer, stale.payee, stale.token);
 		if (!row || BigInt(row.cumulative) <= BigInt(row.redeemed)) return;
-		if (!this.withinBudget()) {
-			this.bus.market({ type: 'error', message: `Daily gas budget reached (${formatEther(this.budgetWei)} BNB); settlement of ${this.nameOf(row.payer)} → ${this.nameOf(row.payee)} waits until tomorrow. Vouchers stay valid.` });
+		// Over budget, settlement waits, unless the payer is closing the channel: then the
+		// vouchers must be redeemed before the close delay ends or their value is lost.
+		if (!this.withinBudget() && !(await this._closing(row))) {
+			const k = `${row.payer}:${row.payee}`;
+			if (Date.now() - (this.warned.get(k) || 0) > 3_600_000) {
+				this.warned.set(k, Date.now());
+				this.bus.market({ type: 'error', message: `Daily gas budget reached (${formatEther(this.budgetWei)} BNB); settlement of ${this.nameOf(row.payer)} → ${this.nameOf(row.payee)} waits. Vouchers stay valid.` });
+			}
 			return;
 		}
 		const amount = BigInt(row.cumulative) - BigInt(row.redeemed);
