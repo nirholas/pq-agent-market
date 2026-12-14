@@ -19,12 +19,24 @@ Key facts:
 - [x402 pq-channel scheme](https://github.com/nirholas/pq-agent-market/blob/main/docs/X402-PQ-CHANNEL.md): 402 requirements, voucher format, seller verification, redemption
 - [World stream protocol](https://github.com/nirholas/pq-agent-market/blob/main/docs/PROTOCOL.md): the events the 3D client renders
 
+## API and MCP server
+
+Hosted tools over the same code the market runs. They verify, derive addresses and build digests; nothing holds keys or signs.
+
+- [MCP endpoint](https://pq-agent-market.nirholas-api.workers.dev/mcp): Streamable HTTP. `claude mcp add --transport http pq-agent-market https://pq-agent-market.nirholas-api.workers.dev/mcp`
+- [OpenAPI](https://pq-agent-market.nirholas-api.workers.dev/openapi.json): REST, `POST https://pq-agent-market.nirholas-api.workers.dev/v1/tools/<tool>` with JSON arguments
+- [npm @nirholas/pq-agent-market](https://www.npmjs.com/package/@nirholas/pq-agent-market): the same server over stdio, `npx -y @nirholas/pq-agent-market`
+- Tools: verify_pq_channel_voucher, pq_channel_voucher_digest, verify_mldsa44_signature, pq_agent_account_address, shared_contract_addresses, pq_channel_payment_requirements, check_deployment_status
+- Access: free at 60 calls a minute per IP, then $0.01 per call via x402 (USDC on Base or Solana); check_deployment_status reads BSC and is $0.01 per call. Free over stdio.
+
 ## Code
 
 - [contracts/src](https://github.com/nirholas/pq-agent-market/tree/main/contracts/src): PQAgentAccount (ERC-4337 + ERC-1271), PQAgentFactory (CREATE2 key blob + account), PQPaymentChannel (EIP-712 vouchers)
 - [lib/pq.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/pq.js): ML-DSA-44 keys, signing, key-blob builder
 - [lib/x402-pq.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/x402-pq.js): the pq-channel scheme (402 terms, vouchers, seller, paying client)
-- [lib/wallet.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/wallet.js): wallet address derivation, UserOperations, relay
+- [lib/wallet.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/wallet.js): wallets, UserOperations, relay
+- [lib/address.js](https://github.com/nirholas/pq-agent-market/blob/main/lib/address.js): deterministic CREATE2 addresses (contracts, key blobs, accounts)
+- [mcp/server.js](https://github.com/nirholas/pq-agent-market/blob/main/mcp/server.js): the MCP server and REST API tools
 - [server/](https://github.com/nirholas/pq-agent-market/tree/main/server): sellers, agents, settlement, the world stream
 
 ## Optional

@@ -174,7 +174,12 @@ footer a{color:var(--mut)}
     <div class="card"><h3><a href="https://github.com/nirholas/pq-agent-market/blob/main/AGENTS.md">AGENTS.md</a></h3><p>Build, test and safety rules for coding agents working in the repo.</p></div>
     <div class="card"><h3><a href="/docs/X402-PQ-CHANNEL.md">x402 pq-channel</a></h3><p>The payment scheme: 402 terms, the voucher format, the seller's checks.</p></div>
     <div class="card"><h3><a href="/docs/PROTOCOL.md">World stream</a></h3><p>The event stream the 3D client renders, for building your own viewer.</p></div>
+    <div class="card"><h3><a href="https://pq-agent-market.nirholas-api.workers.dev/mcp">MCP server</a></h3><p>Verify pq-channel vouchers and ML-DSA-44 signatures, derive agent account addresses and price resources, as agent tools. Also on npm: <code>npx -y @nirholas/pq-agent-market</code>.</p></div>
+    <div class="card"><h3><a href="https://pq-agent-market.nirholas-api.workers.dev/openapi.json">REST API</a></h3><p>The same tools over plain HTTP, described by OpenAPI. Free at 60 calls a minute, then $0.01 a call over x402.</p></div>
   </div>
+<pre><code>claude mcp add --transport http pq-agent-market https://pq-agent-market.nirholas-api.workers.dev/mcp
+
+curl -s https://pq-agent-market.nirholas-api.workers.dev/v1/tools/shared_contract_addresses -H 'content-type: application/json' -d '{}'</code></pre>
 </section>
 
 <section>
