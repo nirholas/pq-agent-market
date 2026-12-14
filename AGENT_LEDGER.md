@@ -42,6 +42,16 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   binding to payee, chain and deployment, payee redeems during close, withdraw retires old
   vouchers, top-up cancels close; handed off by the "10k+ changes strategy" session). Fixed a
   test bug in the handoff: under via-IR `block.chainid` was re-read after `vm.chainId()`.
+- F4 · server hardening (this commit): security headers on every response, including a CSP
+  that pins the client's inline importmap by sha256, `nosniff`, a referrer policy, COOP and a
+  permissions policy. Per-client token-bucket limits (lib/rate-limit.js): /x402/* 30 burst +
+  1/s, stream connects 10 + 0.2/s, other API 60 + 5/s. Proxy headers are believed only with
+  `TRUST_PROXY=1` (set it behind the Cloudflare tunnel); the agents' loopback calls are exempt.
+- F5 · buyer limits: the agents now refuse a 402 above AGENT_MAX_PRICE_USD (default $0.01) or
+  naming any payee other than the one they meant to pay (stall owner or shop owner), before
+  depositing or signing. `payingFetch` gains `expectPayTo`.
+- F6 · lib/store.js: `PRAGMA busy_timeout = 5000`. A second writer on the market database (a
+  script, a second instance) failed at once with "database is locked".
 - By the "10k+ changes strategy" session (it stopped working here and asked to be recorded):
   c681689 setup.sh re-points every dependency link after a scratch wipe, installs npm into
   DEPS_DIR, pins forge-std v1.18.0. 6a259b9 buyer pins the voucher's EIP-712 channel, chain
@@ -49,6 +59,11 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   bad_header; lib/public-error.js keeps RPC URLs out of 500 bodies and stream errors; a bad
   %-escape is a 400; the SSE bus caps viewers at 1000 and drops slow readers. 2661bdd a
   seller can no longer inflate the buyer's running total through `lastAccepted`.
+  Later: 72a8a9a mcp/ input patterns refuse odd-length hex and totals above uint256 (ToolError,
+  regression test; the live Worker needs a redeploy). b81bba3 deploy/: env template has
+  CONFIRM_MAINNET, restart limits, chown'd tree, data/ 0700, systemd sandboxing, sqlite
+  backup steps. 2bef87e web dev server: a bad %-escape no longer crashes it; binds 127.0.0.1.
+  2cd0968 no-WebGL fallback message. 3214fde 390px mobile layout.
 - By the SEO session (distribution and presentation): 01e3873 README install, status and
   badges, CHANGELOG, issue forms, PR template, CODE_OF_CONDUCT, SUPPORT, CI workflow
   (SHA-pinned, contents: read), GEMINI/Copilot/Cursor pointers. 59f7d74 docs/launch/.
@@ -62,12 +77,20 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - F3 on a fresh BSC mainnet fork (anvil, publicnode, port 8745): deploy.js deployed all four
   contracts from the new relayer; fork-e2e.js passed (wallet + ERC-8004 id 425045 + approve
   6.57M gas, deposit 1.41M, three vouchers verified, replay refused, redeem 1.35M gas).
+- F4/F5/F6: `npm test` 36/36. Dry server: `curl -I /` shows the CSP and headers. Behind a
+  simulated tunnel (TRUST_PROXY=1, cf-connecting-ip), 60 quick /x402 calls from one client
+  gave 42 × 402 and then 18 × 429 with retry-after: 1; another client and the agents were
+  unaffected. Headless Chromium loaded the client under the CSP: 38 local, 7 three.ws and 13
+  blob/data responses, all 200, with no CSP violations, page errors or failed requests.
 - `forge test` channel suites: 8/8 edge fuzz (128 runs), 4/4 fuzz (256 runs), 3/3 invariants
   (64 runs × depth 40, 22 s; default depth took 20 min, so depth is capped inline).
 - SEO session: static site check (one h1 per page, JSON-LD parses, no broken internal links),
   README links and anchors, live MCP endpoint answers tools/list (npm 1.0.1).
 
 ## Failed
+- Full 3D screenshots on this shared box: SwiftShader starves the page under load (screenshot
+  timeouts, also seen by the 10k session). The 3D view was last checked visually on 2026-12-13
+  (fork run). The CSP check above covers what changed.
 
 ## Skipped
 - CI → the SEO session added a workflow (01e3873), but GitHub Actions is billing-locked on this

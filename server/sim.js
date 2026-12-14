@@ -4,7 +4,7 @@
 import { WORLD, STALLS, SHOP_SLOTS, frontOf } from '../shared/world.js';
 import { payingFetch } from '../lib/x402-pq.js';
 import { publicError } from '../lib/public-error.js';
-import { usd, addUsd } from '../lib/chain.js';
+import { usd, addUsd, toWei } from '../lib/chain.js';
 import { digest, reaction } from './products.js';
 
 export const AGENT_DEFS = [
@@ -21,12 +21,15 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 export class Sim {
-	constructor({ cfg, store, bus, agents, internalUrl, env = process.env }) {
+	constructor({ cfg, store, bus, agents, internalUrl, stallPayee, env = process.env }) {
 		this.cfg = cfg;
 		this.store = store;
 		this.bus = bus;
 		this.agents = agents; // Map id -> agent
 		this.internalUrl = internalUrl;
+		this.stallPayee = stallPayee;
+		// Agents never pay more than this for one request, whatever a 402 asks.
+		this.maxPrice = toWei(Number(env.AGENT_MAX_PRICE_USD || 0.01));
 		this.dailyCapUsd = Number(env.AGENT_DAILY_USD || 1);
 		this.running = false;
 		let i = 0;
@@ -173,7 +176,7 @@ export class Sim {
 		const stall = STALLS.find((s) => s.id === a.def.source);
 		this.say(a, `Off to the ${stall.name} for fresh data.`, 4000);
 		await this.walkTo(a, stall, stall.id);
-		const body = await this.buy(a, `/x402/stalls/${stall.id}`, stall.id);
+		const body = await this.buy(a, `/x402/stalls/${stall.id}`, stall.id, this.stallPayee);
 		const product = digest(stall.id, body.data);
 		if (product) {
 			a.stock = { at: Date.now(), source: body.source, product };
@@ -203,7 +206,7 @@ export class Sim {
 		const pick = options.find((_, i) => (r -= weights[i]) <= 0) || options[0];
 		this.say(a, pick.kind === 'shop' ? `Let's see what ${pick.seller.def.name} has.` : `Checking the ${pick.spot.name}.`, 3500);
 		await this.walkTo(a, pick.spot, pick.id);
-		const body = await this.buy(a, pick.path, pick.id);
+		const body = await this.buy(a, pick.path, pick.id, pick.kind === 'shop' ? pick.seller.wallet.address : this.stallPayee);
 		const line = pick.kind === 'shop' ? reaction(body.digest) : digest(pick.id, body.data)?.summary;
 		if (line) {
 			this.say(a, line, 6500);
@@ -214,7 +217,7 @@ export class Sim {
 		a.target = null;
 	}
 
-	async buy(a, path, targetId) {
+	async buy(a, path, targetId, expectPayTo) {
 		const url = `${this.internalUrl}${path}`;
 		this.bus.market({ type: 'request', agentId: a.def.id, target: targetId, url: `${this.cfg.publicUrl}${path}` });
 		a.state = 'queueing';
@@ -224,6 +227,8 @@ export class Sim {
 			store: this.store,
 			cfg: this.cfg,
 			sendPublicKey,
+			maxPrice: this.maxPrice,
+			expectPayTo,
 			ensureDeposit: (payee, needed) => a.bank.ensureDeposit(payee, needed),
 			onEvent: (e) => {
 				if (e.type === 'challenge') {

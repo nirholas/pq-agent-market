@@ -8,11 +8,13 @@ import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { randomBytes } from '@noble/hashes/utils.js';
 import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei, ensureRelayerReady } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';
 import { publicError } from '../lib/public-error.js';
+import { RateLimiter, clientIp, isInternal } from '../lib/rate-limit.js';
 import { ChannelSeller } from '../lib/x402-pq.js';
 import { forkMintUsdc, treasuryUsdc } from '../lib/funding.js';
 import { STALLS } from '../shared/world.js';
@@ -68,7 +70,7 @@ for (const def of AGENT_DEFS) {
 
 const seller = new ChannelSeller({ cfg, pub: clients.pub, store });
 const market = new Market({ cfg, seller, settler, bus, stallPayee, agents });
-const sim = new Sim({ cfg, store, bus, agents, internalUrl: `http://127.0.0.1:${PORT}` });
+const sim = new Sim({ cfg, store, bus, agents, internalUrl: `http://127.0.0.1:${PORT}`, stallPayee });
 
 function snapshot() {
 	return {
@@ -149,15 +151,60 @@ async function serveStatic(res, baseDir, rel) {
 	}
 }
 
+// Security headers. The client's only inline script is its importmap, pinned by hash;
+// meshopt needs wasm; avatars and animation clips load from three.ws.
+const importMap = readFileSync(join(ROOT, 'web/index.html'), 'utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/);
+const importMapHash = importMap ? `'sha256-${createHash('sha256').update(importMap[1]).digest('base64')}'` : '';
+const CSP = [
+	"default-src 'self'",
+	`script-src 'self' 'wasm-unsafe-eval' ${importMapHash}`.trim(),
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' data: blob: https:",
+	`connect-src 'self' data: blob: ${cfg.threeWsOrigin}`,
+	"worker-src 'self' blob:",
+	"font-src 'self' data:",
+	"object-src 'none'",
+	"base-uri 'none'",
+	"form-action 'none'",
+	"frame-ancestors 'self'",
+].join('; ');
+const SECURITY_HEADERS = {
+	'content-security-policy': CSP,
+	'x-content-type-options': 'nosniff',
+	'referrer-policy': 'strict-origin-when-cross-origin',
+	'cross-origin-opener-policy': 'same-origin',
+	'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+};
+
+// Per-client limits. Behind the Cloudflare tunnel set TRUST_PROXY=1 so the limiter
+// sees cf-connecting-ip; the agents' own loopback calls are never limited.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const limits = {
+	x402: new RateLimiter({ rate: Number(process.env.RATE_X402_PER_SEC || 1), burst: Number(process.env.RATE_X402_BURST || 30) }),
+	stream: new RateLimiter({ rate: 0.2, burst: 10 }),
+	api: new RateLimiter({ rate: 5, burst: 60 }),
+};
+function limited(req, res, kind) {
+	if (isInternal(req, TRUST_PROXY)) return false;
+	const r = limits[kind].take(clientIp(req, TRUST_PROXY));
+	if (r.ok) return false;
+	send(res, 429, { error: 'rate_limited', message: `too many requests; retry in ${r.retryAfter}s` }, { 'retry-after': String(r.retryAfter) });
+	return true;
+}
+
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url, 'http://x');
 	const p = url.pathname;
+	for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
 	try {
 		if (req.method === 'OPTIONS') {
 			res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-payment, content-type', 'access-control-allow-methods': 'GET, OPTIONS' });
 			return res.end();
 		}
 		if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method not allowed' });
+		if (p.startsWith('/x402/') && limited(req, res, 'x402')) return;
+		if (p === '/api/world/stream' && limited(req, res, 'stream')) return;
+		if ((p.startsWith('/api/') || p.startsWith('/agents/') || p.startsWith('/.well-known/')) && limited(req, res, 'api')) return;
 		if (p === '/api/world/state') return send(res, 200, snapshot());
 		if (p === '/api/world/stream') return bus.attach(req, res, snapshot());
 		if (p === '/api/world/ledger') return send(res, 200, ledger(url.searchParams.get('limit')));
