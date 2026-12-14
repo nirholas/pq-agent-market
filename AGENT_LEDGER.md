@@ -28,22 +28,63 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   10,000 channels.
 - Regression tests for F1 and F2 in `lib/x402-pq.test.js` (stub chain client, no network).
 - Hygiene: a committed `__pycache__/*.pyc` under the vendored `prepare/` is untracked and
-  ignored; the blob test runs `python3 -I -B` so it no longer writes bytecode.
+  ignored; the blob test runs `python3 -I -B` so it no longer writes bytecode. (b1ef5b4)
+- F3 · fork relayer (21a4a39): fork mode used anvil dev key 0 (0xf39F…2266), which on BSC
+  mainnet carries an EIP-7702 delegation to a sweeper (eth_getCode = 0xef0100 8a67b5…408a),
+  inherited by every fork. EntryPoint repayments and treasury funds sent to it could be swept.
+  Fork mode now uses a key derived from a public label, funded with anvil_setBalance.
+  `ensureRelayerReady` refuses, in every chain mode, a relayer whose address has code, so a
+  delegated mainnet key is caught before it sends anything. Unit test in lib/chain.test.js.
+  (Reported by the SEO session.)
+- Contract fuzz and invariant suites: `contracts/test/PQPaymentChannel.invariant.t.sol`
+  (solvency, conservation, claimed ≤ deposit, plus 4 fuzz properties) and
+  `contracts/test/PQPaymentChannel.fuzz.t.sol` (exact increments, no replay or rollback,
+  binding to payee, chain and deployment, payee redeems during close, withdraw retires old
+  vouchers, top-up cancels close; handed off by the "10k+ changes strategy" session). Fixed a
+  test bug in the handoff: under via-IR `block.chainid` was re-read after `vm.chainId()`.
+- By the "10k+ changes strategy" session (it stopped working here and asked to be recorded):
+  c681689 setup.sh re-points every dependency link after a scratch wipe, installs npm into
+  DEPS_DIR, pins forge-std v1.18.0. 6a259b9 buyer pins the voucher's EIP-712 channel, chain
+  and asset to its own config; verify rejects malformed headers, signatures and totals as
+  bad_header; lib/public-error.js keeps RPC URLs out of 500 bodies and stream errors; a bad
+  %-escape is a 400; the SSE bus caps viewers at 1000 and drops slow readers. 2661bdd a
+  seller can no longer inflate the buyer's running total through `lastAccepted`.
+- By the SEO session (distribution and presentation): 01e3873 README install, status and
+  badges, CHANGELOG, issue forms, PR template, CODE_OF_CONDUCT, SUPPORT, CI workflow
+  (SHA-pinned, contents: read), GEMINI/Copilot/Cursor pointers. 59f7d74 docs/launch/.
+  9ea8192 + d553b80 /learn/ explainer with JSON-LD. 08c2e89 README.zh-CN.md.
 
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
-- After F1 and F2: `node --test lib/x402-pq.test.js` 7/7 pass.
+- After F1 and F2: `node --test lib/x402-pq.test.js` 7/7 pass; full `npm test` 29/29 after
+  merging with the 10k session's security commits.
+- F3 on a fresh BSC mainnet fork (anvil, publicnode, port 8745): deploy.js deployed all four
+  contracts from the new relayer; fork-e2e.js passed (wallet + ERC-8004 id 425045 + approve
+  6.57M gas, deposit 1.41M, three vouchers verified, replay refused, redeem 1.35M gas).
+- `forge test` channel suites: 8/8 edge fuzz (128 runs), 4/4 fuzz (256 runs), 3/3 invariants
+  (64 runs × depth 40, 22 s; default depth took 20 min, so depth is capped inline).
+- SEO session: static site check (one h1 per page, JSON-LD parses, no broken internal links),
+  README links and anchors, live MCP endpoint answers tools/list (npm 1.0.1).
 
 ## Failed
 
 ## Skipped
-- CI workflow → GitHub Actions is billing-locked on this account (runs would not execute);
-  Dependabot config already exists.
+- CI → the SEO session added a workflow (01e3873), but GitHub Actions is billing-locked on this
+  account, so it won't run until billing is fixed. Tests were run locally instead.
 - `web/` XSS → audited every innerHTML sink (`web/ui.js`, `web/main.js`): all upstream and
   server text is escaped or set with `textContent`. Nothing to fix.
 
 ## Awaiting owner
+- LICENSE: the repo has none, though every SPDX header says MIT. Owner's choice; MIT matches
+  the headers and the vendored verifier.
+- Deploy the static site (Pages project exists, currently 522):
+  `node scripts/build-site.mjs /tmp/site && npx wrangler pages deploy /tmp/site --project-name pq-agent-market --branch main`,
+  then `gh repo edit nirholas/pq-agent-market --homepage https://pq-agent-market.pages.dev/`.
+  Needs the Cloudflare login.
+- Social preview upload (site/og.jpg), enable Discussions, MCP Registry publish
+  (`mcp-publisher login github && mcp-publisher publish`), the listings in docs/launch/, and
+  the Actions billing lock.
 - Mainnet deployment of the shared contracts (about 0.00074 BNB):
   `MODE=mainnet RELAYER_KEY=0x… CONFIRM_MAINNET=yes node scripts/deploy.js`. Needs a funded BSC
   key (about 0.03 BNB plus USDC for agents).
