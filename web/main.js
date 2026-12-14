@@ -7,11 +7,30 @@ import { Effects } from './effects.js';
 import { Overlay, usd, esc } from './ui.js';
 import { connectLive } from './net.js';
 
+// Without WebGL the renderer throws and the page would just stop; say why and where the data is.
+function createSceneOrExplain(canvas) {
+	try {
+		return createScene(canvas);
+	} catch (e) {
+		const box = document.createElement('div');
+		box.id = 'no-webgl';
+		box.setAttribute('role', 'alert');
+		const data = new URLSearchParams(location.search).get('mock') === '1'
+			? 'The project and its docs are at <a href="https://github.com/nirholas/pq-agent-market">github.com/nirholas/pq-agent-market</a>.'
+			: 'The market is still running: its state is at <a href="/api/world/state">/api/world/state</a> and settlements at <a href="/api/world/ledger">/api/world/ledger</a>.';
+		box.innerHTML = `<h2>This 3D view needs WebGL</h2><p>Your browser or device has WebGL turned off or unavailable. Turn on hardware acceleration, or try another browser.</p><p>${data}</p>`;
+		document.body.append(box);
+		document.getElementById('conn').textContent = '○ no WebGL';
+		document.getElementById('hint')?.remove(); // its drag/click instructions need the 3D view
+		throw e;
+	}
+}
+
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
 
 const canvas = document.getElementById('scene');
-const world = createScene(canvas);
+const world = createSceneOrExplain(canvas);
 const { scene, camera, renderer } = world;
 const effects = new Effects(scene);
 const ui = new Overlay();

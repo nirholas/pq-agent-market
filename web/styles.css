@@ -109,3 +109,19 @@ aside ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 	#top { max-width: calc(100vw - 32px - 270px); }
 	.stats { gap: 10px; }
 }
+
+/* Shown when WebGL is unavailable (web/main.js createSceneOrExplain). */
+#no-webgl {
+	position: fixed;
+	inset: 50% auto auto 50%;
+	transform: translate(-50%, -50%);
+	max-width: min(32rem, calc(100vw - 2rem));
+	padding: 1.25rem 1.5rem;
+	border-radius: 12px;
+	background: rgba(12, 14, 20, 0.92);
+	color: #eef1f6;
+	font: 15px/1.5 system-ui, sans-serif;
+	z-index: 50;
+}
+#no-webgl h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+#no-webgl a { color: #f3c14b; }
