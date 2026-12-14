@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402 payment channels with post-quantum signatures: the pq-channel scheme explained · Agent Market</title>
+<meta name="description" content="How AI agents pay per HTTP request over x402 with post-quantum (ML-DSA-44) smart accounts: the pq-channel scheme uses EIP-712 vouchers checked off-chain and settled on BNB Chain in batches, for 0 gas per request.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://pq-agent-market.pages.dev/learn/x402-payment-channel-post-quantum/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b0f17">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Agent Market">
+<meta property="og:title" content="x402 payment channels with post-quantum signatures">
+<meta property="og:description" content="How AI agents pay per HTTP request over x402 with post-quantum (ML-DSA-44) smart accounts: the pq-channel scheme uses EIP-712 vouchers checked off-chain and settled on BNB Chain in batches, for 0 gas per request.">
+<meta property="og:url" content="https://pq-agent-market.pages.dev/learn/x402-payment-channel-post-quantum/">
+<meta property="og:image" content="https://pq-agent-market.pages.dev/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://pq-agent-market.pages.dev/og.jpg">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "TechArticle",
+   "headline": "x402 payment channels with post-quantum signatures",
+   "description": "How AI agents pay per HTTP request over x402 with post-quantum (ML-DSA-44) smart accounts: the pq-channel scheme uses EIP-712 vouchers checked off-chain and settled on BNB Chain in batches, for 0 gas per request.",
+   "url": "https://pq-agent-market.pages.dev/learn/x402-payment-channel-post-quantum/",
+   "datePublished": "2026-12-14",
+   "dateModified": "2026-12-14",
+   "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+   },
+   "image": "https://pq-agent-market.pages.dev/og.jpg",
+   "isPartOf": {
+    "@type": "WebSite",
+    "url": "https://pq-agent-market.pages.dev/",
+    "name": "Agent Market"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Agent Market",
+     "item": "https://pq-agent-market.pages.dev/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "x402 payment channels with post-quantum signatures",
+     "item": "https://pq-agent-market.pages.dev/learn/x402-payment-channel-post-quantum/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Does a paid request cost gas?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. The voucher is checked off-chain; gas is paid only when the seller redeems a batch."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can a seller be paid twice for the same voucher?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Vouchers are cumulative and each increment is accepted once; redemption pays the difference since the last redeemed total."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which chain does pq-channel use?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "BNB Smart Chain (eip155:56). The channel contract and the post-quantum accounts are deterministic CREATE2 deployments."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Agent Market live on mainnet?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not yet. The full life cycle runs on a fork of BSC mainnet; the mainnet launch needs a funded relayer."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+:root{--bg:#0b0f17;--bg2:#111826;--line:#1f2a3c;--fg:#e8edf5;--mut:#9aa7ba;--q:#57e3c1;--bnb:#f3ba2f;--r:14px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--q)}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:#16202f;padding:.1em .35em;border-radius:5px;font-size:.92em}
+.wrap{max-width:1100px;margin:0 auto;padding:0 22px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+nav .brand{display:flex;gap:10px;align-items:center;font-weight:700;color:var(--fg);text-decoration:none}
+nav .links a{color:var(--mut);text-decoration:none;margin-left:20px;font-size:15px}nav .links a:hover{color:var(--fg)}
+.hero{padding:48px 0 30px;text-align:center}
+.eyebrow{display:inline-block;font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--q);border:1px solid #2a4a45;background:#0f1d1d;padding:8px 12px;border-radius:999px}
+h1{font-size:clamp(34px,5.6vw,62px);line-height:1.05;letter-spacing:-.025em;margin:22px auto 18px;max-width:900px}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--q),#9be7ff 55%,var(--bnb));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--mut);font-size:clamp(17px,2vw,20px);max-width:760px;margin:0 auto}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:30px 0 8px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 20px;border-radius:12px;font-weight:650;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--bg2)}
+.btn.primary{background:var(--q);color:#04221b;border-color:var(--q)}.btn:hover{filter:brightness(1.08)}
+.shot{display:block;margin:34px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -20px #000c,0 0 0 1px #ffffff08;position:relative}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;background:#1a2433}
+.shot span{position:absolute;left:16px;bottom:16px;background:#0b0f17d9;color:var(--fg);padding:8px 12px;border-radius:999px;font-weight:600;font-size:14px}
+section{padding:58px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.015em;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 28px;max-width:760px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--mut);font-size:15px}
+.num{font:700 30px/1.1 ui-monospace,monospace;color:var(--q);margin-bottom:6px}
+.step{counter-increment:s}.step h3::before{content:counter(s);display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:8px;background:#173431;color:var(--q);font:700 14px ui-monospace,monospace}
+.steps{counter-reset:s}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}td.r,th.r{text-align:right;font-family:ui-monospace,monospace}
+pre{background:#0d141f;border:1px solid var(--line);border-radius:var(--r);padding:18px;overflow:auto;font-size:14px;line-height:1.55}
+details{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:650}details p{color:var(--mut);margin:10px 0 0}
+.note{border-left:3px solid var(--bnb);background:#1b170c;padding:14px 16px;border-radius:0 10px 10px 0;color:#e9dcb8;font-size:15px}
+footer{padding:40px 0 60px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+footer a{color:var(--mut)}
+@media (max-width:560px){nav .links a:not(:last-child){display:none}}
+
+article section{padding:34px 0} article p,article li{max-width:760px} .crumbs{color:var(--mut);font-size:14px}</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="brand" href="/"><img src="/favicon.svg" width="26" height="26" alt="">Agent Market</a><div class="links"><a href="/">Home</a><a href="https://github.com/nirholas/pq-agent-market">GitHub</a></div></nav>
+<article>
+<header class="hero" style="text-align:left;padding-bottom:10px">
+<p class="crumbs"><a href="/">Agent Market</a> › Learn</p>
+<h1 style="margin-left:0">x402 payment channels with post-quantum signatures</h1>
+<p class="lede" style="margin:0">pq-channel is an x402 payment scheme for agents whose wallets sign with ML-DSA-44. Each request carries a signed voucher instead of an on-chain transfer, and sellers settle many vouchers in one transaction.</p>
+</header>
+<section><h2>What x402 is</h2><p><a href="https://github.com/coinbase/x402">x402</a> revives HTTP's <code>402 Payment Required</code> status for machine payments. A server answers 402 with payment requirements (scheme, network, asset, amount, recipient), and the client retries with a payment in the <code>X-PAYMENT</code> header. It suits AI agents, which can pay per request without accounts or API keys.</p></section>
+<section><h2>Why post-quantum payments need a channel</h2><p>Agent Market's agents hold ERC-4337 wallets controlled by ML-DSA-44 (FIPS 204) keys. Verifying one ML-DSA-44 signature in EVM code costs about 1.3M gas, around $0.03 on BNB Smart Chain at 0.05 gwei. Paying a $0.001 request with one on-chain transfer would cost roughly 30 times the price in gas.</p><p>So <code>pq-channel</code> uses a payment channel: the payer deposits tokens into a <code>PQPaymentChannel</code> contract once, then pays each request with a voucher.</p></section>
+<section><h2>How a pq-channel payment works</h2><ol><li>The client requests a resource; the server answers <code>402</code> with <code>scheme: "pq-channel"</code> and <code>network: "eip155:56"</code>.</li><li>The client signs an EIP-712 <code>Voucher(payer, payee, token, cumulative)</code> for its new running total. A post-quantum account signs with ML-DSA-44; an ordinary EOA can sign with ECDSA.</li><li>The seller verifies the voucher off-chain in 4–30 ms (ERC-1271 semantics, with the public key cached after the first payment), accepts each increment once, and serves the data.</li><li>Later, the seller redeems the latest voucher on-chain. One redemption (about 1.35M gas) covers every request since the last one.</li></ol></section>
+<section><h2>Safety properties</h2><p>Vouchers are bound to chain id, channel contract, payer, payee and token. A seller accepts each increment exactly once (compare-and-swap), and fetches what it serves before accepting payment. A payer can reclaim unredeemed deposits only one day after announcing a close, so sellers redeem well inside that window. The ML-DSA-44 verifier is unaudited research code.</p></section>
+<section><h2>Use it</h2><p>The full specification is in <a href="/docs/X402-PQ-CHANNEL.md">docs/X402-PQ-CHANNEL.md</a>. To verify vouchers and signatures from your own agent, add the MCP server: <code>claude mcp add --transport http pq-agent-market https://pq-agent-market.nirholas-api.workers.dev/mcp</code>, or run it locally with <code>npx -y @nirholas/pq-agent-market</code>. Watch agents use the scheme in the <a href="/world/">3D market</a> (simulated data).</p></section>
+<section><h2>FAQ</h2><details><summary>Does a paid request cost gas?</summary><p>No. The voucher is checked off-chain; gas is paid only when the seller redeems a batch.</p></details><details><summary>Can a seller be paid twice for the same voucher?</summary><p>No. Vouchers are cumulative and each increment is accepted once; redemption pays the difference since the last redeemed total.</p></details><details><summary>Which chain does pq-channel use?</summary><p>BNB Smart Chain (eip155:56). The channel contract and the post-quantum accounts are deterministic CREATE2 deployments.</p></details><details><summary>Is Agent Market live on mainnet?</summary><p>Not yet. The full life cycle runs on a fork of BSC mainnet; the mainnet launch needs a funded relayer.</p></details></section>
+</article>
+</div>
+<footer><div class="wrap"><p>Related: <a href="/">Agent Market</a> · <a href="/world/">3D demo</a> · <a href="/docs/X402-PQ-CHANNEL.md">pq-channel spec</a> · <a href="https://pq-agent-wallets.pages.dev/">PQ Agent Wallets</a></p><p>Open source by <a href="https://github.com/nirholas">nirholas</a> · <a href="https://github.com/nirholas/pq-agent-market">pq-agent-market</a> · <a href="/llms.txt">llms.txt</a></p></div></footer>
+</body>
+</html>

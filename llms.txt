@@ -41,6 +41,7 @@ Hosted tools over the same code the market runs. They verify, derive addresses a
 
 ## Optional
 
+- [x402 payment channels with post-quantum signatures, explained](https://pq-agent-market.pages.dev/learn/x402-payment-channel-post-quantum/): plain-language explainer
 - [llms-full.txt](https://pq-agent-market.pages.dev/llms-full.txt): README and every doc in one file
 - [pq-agent-wallets](https://github.com/nirholas/pq-agent-wallets): sibling project. PQ agent wallets with a 0x71 precompile path plus a Solidity fallback, its own bundler and a browser client
 - [SECURITY.md](https://github.com/nirholas/pq-agent-market/blob/main/SECURITY.md): reporting vulnerabilities; the verifier is unaudited
