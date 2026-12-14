@@ -11,3 +11,7 @@ web/assets/**/*.tmp
 dist-npm/
 .wrangler/
 .deps/
+
+# Python bytecode (the vendored prepare.py runs in tests)
+__pycache__/
+*.pyc
