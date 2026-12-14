@@ -19,5 +19,6 @@ export function artifact(name) {
 	return { abi: json.abi, bytecode: json.bytecode.object };
 }
 
-// anvil's first default dev account; only ever used against local chains.
+// anvil's dev key 0, for a fresh local (non-fork) anvil only. Never use it on a BSC fork:
+// on mainnet its address carries an EIP-7702 delegation that the fork inherits.
 export const ANVIL_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';

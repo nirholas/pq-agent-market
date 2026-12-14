@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'n
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from '@noble/hashes/utils.js';
-import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei } from '../lib/chain.js';
+import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei, ensureRelayerReady } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';
 import { publicError } from '../lib/public-error.js';
@@ -184,6 +184,7 @@ async function preflight() {
 	if (cfg.mode === 'dry') return;
 	const chainId = await clients.pub.getChainId();
 	if (chainId !== 56) throw new Error(`RPC is chain ${chainId}, expected 56`);
+	await ensureRelayerReady(cfg, clients);
 	for (const [name, addr] of Object.entries({ verifier: cfg.contracts.verifier, factory: cfg.contracts.factory, channel: cfg.contracts.channel })) {
 		const code = await clients.pub.getCode({ address: addr });
 		if (!code || code === '0x') throw new Error(`${name} ${addr} has no code; deploy first`);

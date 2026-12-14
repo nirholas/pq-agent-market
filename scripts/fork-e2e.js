@@ -7,7 +7,7 @@
 //   ./scripts/fork.sh &   MODE=fork node scripts/deploy.js   node scripts/fork-e2e.js
 import { encodeFunctionData, parseEventLogs, formatEther, getAddress } from 'viem';
 import { randomBytes } from '@noble/hashes/utils.js';
-import { loadConfig, makeClients, ERC20_ABI, IDENTITY_ABI, toWei, usd } from '../lib/chain.js';
+import { loadConfig, makeClients, ERC20_ABI, IDENTITY_ABI, toWei, usd, ensureRelayerReady } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';
 import { ChannelSeller, CHANNEL_ABI, voucherDigest, paymentRequirements, encodePaymentHeader, SCHEME, NETWORK } from '../lib/x402-pq.js';
@@ -17,6 +17,7 @@ import { bytesToHex } from '../lib/pq.js';
 const cfg = loadConfig({ ...process.env, MODE: 'fork' });
 const clients = makeClients(cfg);
 const { pub, relayer } = clients;
+await ensureRelayerReady(cfg, clients);
 const relay = new Relay({ cfg, clients });
 const store = new Store(':memory:');
 const gasPrice = 50_000_000n; // price every gas figure at mainnet's 0.05 gwei

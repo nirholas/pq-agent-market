@@ -11,7 +11,7 @@
 //   MODE=mainnet RELAYER_KEY=0x… CONFIRM_MAINNET=yes node scripts/deploy.js
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { concat, formatEther } from 'viem';
-import { loadConfig, makeClients, deploymentsPath, MAINNET, gasPriceOf } from '../lib/chain.js';
+import { loadConfig, makeClients, deploymentsPath, MAINNET, gasPriceOf, ensureRelayerReady } from '../lib/chain.js';
 import { deploymentPlan } from '../lib/address.js';
 import { artifact } from './lib/artifacts.js';
 
@@ -50,6 +50,7 @@ for (const step of plan) {
 		total += step.gas;
 	}
 }
+await ensureRelayerReady(cfg, { pub, relayer });
 const balance = await pub.getBalance({ address: relayer.address });
 console.log(`mode=${cfg.mode} relayer=${relayer.address} balance=${formatEther(balance)} BNB gasPrice=${Number(gasPrice) / 1e9} gwei`);
 for (const s of plan) console.log(`  ${s.name.padEnd(12)} ${s.address} ${s.exists ? 'already deployed' : `~${s.gas} gas`}`);
