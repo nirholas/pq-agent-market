@@ -10,6 +10,7 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
 - Community files: issue forms, PR template, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, a CI workflow
   (JS tests, forge tests, site build; SHA-pinned actions, read-only token), and `GEMINI.md`,
   Copilot and Cursor pointers to `AGENTS.md`.
+- `docs/launch/`: launch kit with copy, posts, MCP directory and awesome-list entries, and a checklist.
 
 ### Security
 - The buyer pins the voucher's EIP-712 domain. Public errors no longer contain RPC URLs, and
