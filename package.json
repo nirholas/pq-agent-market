@@ -13,7 +13,7 @@
     "deploy:api": "wrangler deploy"
   },
   "dependencies": {
-    "@noble/hashes": "1.8.0",
+    "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "three": "0.187.0",
     "viem": "2.58.11"
