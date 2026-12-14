@@ -4,6 +4,7 @@
 #   CONFIRM_MAINNET=yes        # required: without it the server refuses to start on mainnet
 #   RELAYER_KEY=0x…            # funded BSC key: relayer + treasury
 #   PUBLIC_URL=https://market.three.ws
+#   TRUST_PROXY=1              # behind the Cloudflare tunnel: rate-limit by cf-connecting-ip, not by loopback
 #   THREE_WS_PAYEE=0x…         # optional: who the three.ws stalls are paid to
 #   GAS_BUDGET_BNB_PER_DAY=0.01
 #   AGENT_DAILY_USD=1

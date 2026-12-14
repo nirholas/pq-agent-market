@@ -124,10 +124,20 @@ A buyer signs a voucher only if:
    deposited into, and `asset` is the token it expects. The 402 chooses the EIP-712 domain, and
    the buyer's running total is only meaningful on its own channel: a voucher for the same total
    over another domain could be redeemed against a different deposit.
-2. `amount` is within the buyer's own price limit.
+2. `amount` is within the buyer's own price limit, and `payTo` is the payee the buyer meant to
+   pay (when it knows; the reference client's `payingFetch` takes `maxPrice` and `expectPayTo`
+   and refuses before depositing or signing).
 3. `cumulative` is the buyer's last total *for this payee and token* plus `amount`. After an
    `insufficient_increment` error the buyer may move its total up to the seller's `lastAccepted`,
    never down.
+
+## Seller operations
+
+A public seller should rate-limit `/x402/*` per client, because the first request of an unknown
+payer costs it a chain read. The reference server does this with token buckets, and only trusts
+`cf-connecting-ip` / `x-forwarded-for` when `TRUST_PROXY=1`. It also checks the payer's
+on-chain deposit before any key derivation or signature verification, so an unfunded payer costs
+one cached read and nothing more.
 
 ## Settlement and risk
 
