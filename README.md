@@ -98,7 +98,7 @@ fork).
 
 ```bash
 DEPS_DIR=/tmp/deps ./scripts/setup.sh      # Solidity libs + npm deps
-(cd contracts && forge test -vv)           # 8 tests with real ML-DSA-44 signatures
+(cd contracts && forge test -vv)           # real ML-DSA-44 signatures + channel fuzz/invariant tests
 npm test                                   # JS unit tests
 node scripts/mainnet-evm-check.js          # the verifier on BSC mainnet's EVM, no gas spent
 ```
@@ -182,6 +182,11 @@ Access: free, rate-limited per IP (60 calls a minute), no signup. Past that, or 
   refused as a hard floor.
 - Vouchers are EIP-712 typed, bound to chain, contract, payer, payee and token. A seller accepts
   each increment once (compare-and-swap) and fetches what it serves before accepting payment.
+- A buyer signs only for the channel contract, chain and token it is configured with. The 402
+  names the EIP-712 domain, so a buyer that signed whatever domain a seller sent could have its
+  running total redeemed somewhere else.
+- Error text that reaches HTTP clients or the public world stream has URLs stripped, so an RPC
+  URL with an API key in it never leaks. Full errors go to the server log.
 - A payer can reclaim unredeemed deposits only one day after announcing a close, so sellers
   redeem well inside that window.
 

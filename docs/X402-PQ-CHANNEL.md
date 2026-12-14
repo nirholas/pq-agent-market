@@ -116,6 +116,19 @@ Error responses repeat the 402 body with `code` set to one of: `bad_header`, `wr
 `wrong_payee`, `wrong_asset`, `insufficient_increment` (with `lastAccepted` so the payer can
 resync), `insufficient_deposit`, `bad_signature`, `race` (409), `not_pq_account`, `key_mismatch`.
 
+## Buyer rules
+
+A buyer signs a voucher only if:
+
+1. `extra.channel` and `extra.eip712.chainId` are the channel contract and chain the buyer
+   deposited into, and `asset` is the token it expects. The 402 chooses the EIP-712 domain, and
+   the buyer's running total is only meaningful on its own channel: a voucher for the same total
+   over another domain could be redeemed against a different deposit.
+2. `amount` is within the buyer's own price limit.
+3. `cumulative` is the buyer's last total *for this payee and token* plus `amount`. After an
+   `insufficient_increment` error the buyer may move its total up to the seller's `lastAccepted`,
+   never down.
+
 ## Settlement and risk
 
 The seller calls `redeem(payer, payee, token, cumulative, signature)`. Anyone may submit it, but
