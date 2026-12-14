@@ -87,6 +87,14 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   vendored verifier and pq-agent-wallets). `license` set in package.json, mcp/package.json and
   CITATION.cff. [1bb135]
 
+- Ops 2026-12-14 (owner said "complete everything"): https://pq-agent-market.pages.dev/ deployed
+  (every sitemap URL, /world/, llms.txt, .well-known files and og.jpg return 200; unknown paths 404)
+  and set as the repo homepage; GitHub Discussions enabled; MCP Worker redeployed (version
+  73c7ff5d), live check: oversized totals get the clear 422, digests still compute, OpenAPI
+  reports 1.0.2, MCP initialize answers 200. Redeploys: Worker `npx wrangler deploy` with
+  ~/.config/agent-api-kit/cloudflare-2.env; site as in scripts/build-site.mjs with
+  ~/.config/forklift-simulator/cloudflare.env. [1bb135]
+
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
@@ -125,13 +133,14 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   server text is escaped or set with `textContent`. Nothing to fix.
 
 ## Awaiting owner
-- Deploy the static site (Pages project exists, currently 522):
-  `node scripts/build-site.mjs /tmp/site && npx wrangler pages deploy /tmp/site --project-name pq-agent-market --branch main`,
-  then `gh repo edit nirholas/pq-agent-market --homepage https://pq-agent-market.pages.dev/`.
-  Needs the Cloudflare login.
-- Social preview upload (site/og.jpg), enable Discussions, MCP Registry publish
-  (`mcp-publisher login github && mcp-publisher publish`), the listings in docs/launch/, and
-  the Actions billing lock.
+- npm publish of `@nirholas/pq-agent-market` 1.0.2 (committed in 6a71229; npm still has 1.0.1).
+  The permission classifier blocked `npm publish` from the agent, so run it yourself:
+  `node scripts/pack-mcp.js && npm_config_cache=/tmp/npm-cache npm publish ./dist-npm --access public`.
+  After the factory-address change in the backlog, publish 1.1.0 the same way.
+- MCP Registry publish, after npm has 1.0.2 (server.json already points at it):
+  `mcp-publisher login github && mcp-publisher publish` (interactive GitHub device login).
+- Social preview upload (site/og.jpg; GitHub has no API for it), the listings in docs/launch/,
+  and the Actions billing lock.
 - Mainnet deployment of the shared contracts (about 0.00074 BNB):
   `MODE=mainnet RELAYER_KEY=0x… CONFIRM_MAINNET=yes node scripts/deploy.js`. Needs a funded BSC
   key (about 0.03 BNB plus USDC for agents).
