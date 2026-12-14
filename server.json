@@ -8,17 +8,22 @@
     "url": "https://github.com/nirholas/pq-agent-market",
     "source": "github"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@nirholas/pq-agent-market",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "runtimeHint": "npx",
-      "transport": { "type": "stdio" }
+      "transport": {
+        "type": "stdio"
+      }
     }
   ],
   "remotes": [
-    { "type": "streamable-http", "url": "https://pq-agent-market.nirholas-api.workers.dev/mcp" }
+    {
+      "type": "streamable-http",
+      "url": "https://pq-agent-market.nirholas-api.workers.dev/mcp"
+    }
   ]
 }

@@ -8,7 +8,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from '@noble/hashes/utils';
+import { randomBytes } from '@noble/hashes/utils.js';
 import { loadConfig, makeClients, addressUrl, txUrl, usd, toWei } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';

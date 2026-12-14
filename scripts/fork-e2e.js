@@ -6,7 +6,7 @@
 //
 //   ./scripts/fork.sh &   MODE=fork node scripts/deploy.js   node scripts/fork-e2e.js
 import { encodeFunctionData, parseEventLogs, formatEther, getAddress } from 'viem';
-import { randomBytes } from '@noble/hashes/utils';
+import { randomBytes } from '@noble/hashes/utils.js';
 import { loadConfig, makeClients, ERC20_ABI, IDENTITY_ABI, toWei, usd } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';

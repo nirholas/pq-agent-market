@@ -1,6 +1,6 @@
 {
   "name": "@nirholas/pq-agent-market",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for post-quantum agent payments on BNB Smart Chain: verify ML-DSA-44 signatures and x402 pq-channel vouchers, derive PQ agent account addresses, build pq-channel terms.",
   "type": "module",
   "bin": { "pq-agent-market-mcp": "bin/mcp.js" },
@@ -14,7 +14,7 @@
   "publishConfig": { "access": "public" },
   "dependencies": {
     "@nirholas/agent-api-kit": "^0.3.0",
-    "@noble/hashes": "1.8.0",
+    "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "viem": "2.58.11"
   }
