@@ -158,3 +158,21 @@ test('check_deployment_status falls back past a failing RPC and reports per-cont
 		globalThis.fetch = realFetch;
 	}
 });
+
+test('malformed hex and out-of-range totals get clear errors, not library internals', async () => {
+	const big = '9'.repeat(78); // matches the decimal pattern but exceeds uint256
+	for (const [tool, body, re] of [
+		['verify_mldsa44_signature', { publicKey: '0xabc', signature: '0x00', message: 'x' }, /publicKey must be 0x-prefixed hex with an even number of digits/],
+		['verify_pq_channel_voucher', { payer: PAYEE, payee: PAYEE, cumulative: '1', signature: '0x' + '0'.repeat(131) }, /signature must be 0x-prefixed hex/],
+		['verify_pq_channel_voucher', { payer: PAYEE, payee: PAYEE, cumulative: big, signature: '0x' + '00'.repeat(65) }, /cumulative must fit in uint256/],
+		['pq_channel_voucher_digest', { payer: PAYEE, payee: PAYEE, cumulative: big }, /cumulative must fit in uint256/],
+	]) {
+		const r = await post(tool, body);
+		assert.equal(r.status, 422, tool);
+		assert.match(r.body.error, re, tool);
+		assert.doesNotMatch(r.body.error, /viem@|odd hex/, tool);
+	}
+	// The largest uint256 is still accepted.
+	const max = (2n ** 256n - 1n).toString();
+	assert.equal((await post('pq_channel_voucher_digest', { payer: PAYEE, payee: PAYEE, cumulative: max })).status, 200);
+});

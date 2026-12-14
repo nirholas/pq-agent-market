@@ -64,8 +64,18 @@ const CONTRACTS = Object.fromEntries(PLAN.map((p) => [p.name, p.address]));
 const hexString = (desc, max) => ({ type: 'string', pattern: '^0x[0-9a-fA-F]*$', maxLength: max, description: desc });
 const address = (desc) => ({ type: 'string', pattern: '^0x[0-9a-fA-F]{40}$', description: desc });
 
+const UINT256_MAX = 2n ** 256n - 1n;
+
+/** A uint256 from a decimal string, with a caller-facing error instead of viem's range error. */
+function uint256Of(value, name) {
+	const n = BigInt(value);
+	if (n > UINT256_MAX) throw new ToolError(`${name} must fit in uint256 (at most 2^256 - 1).`);
+	return value;
+}
+
 /** Parse a hex byte string of an exact length, with a caller-facing error. */
 function bytesOf(hex, length, name) {
+	if (!/^0x(?:[0-9a-fA-F]{2})*$/.test(hex)) throw new ToolError(`${name} must be 0x-prefixed hex with an even number of digits.`);
 	const b = hexToBytes(hex);
 	if (b.length !== length) throw new ToolError(`${name} must be ${length} bytes; got ${b.length}.`);
 	return b;
@@ -183,7 +193,7 @@ const tools = [
 		},
 		annotations: READ_ONLY,
 		handler({ payer, payee, token, cumulative, channel, chainId }) {
-			const message = { payer: addr(payer, 'payer'), payee: addr(payee, 'payee'), token: addr(token, 'token'), cumulative };
+			const message = { payer: addr(payer, 'payer'), payee: addr(payee, 'payee'), token: addr(token, 'token'), cumulative: uint256Of(cumulative, 'cumulative') };
 			const digest = voucherDigest({ channel: addr(channel, 'channel'), chainId, ...message });
 			const data = { digest, typedData: { domain: domain(getAddress(channel), chainId), types: VOUCHER_TYPES, primaryType: 'Voucher', message } };
 			return { data, text: `Voucher digest: ${digest}` };
@@ -212,7 +222,8 @@ const tools = [
 		annotations: READ_ONLY,
 		async handler({ payer, payee, token, cumulative, signature, publicKey, channel, chainId }) {
 			const p = addr(payer, 'payer');
-			const digest = voucherDigest({ channel: addr(channel, 'channel'), chainId, payer: p, payee: addr(payee, 'payee'), token: addr(token, 'token'), cumulative });
+			if (!/^0x(?:[0-9a-fA-F]{2})*$/.test(signature)) throw new ToolError('signature must be 0x-prefixed hex with an even number of digits.');
+			const digest = voucherDigest({ channel: addr(channel, 'channel'), chainId, payer: p, payee: addr(payee, 'payee'), token: addr(token, 'token'), cumulative: uint256Of(cumulative, 'cumulative') });
 			const sigBytes = (signature.length - 2) / 2;
 			if (sigBytes === 65) {
 				const signer = await recoverAddress({ hash: digest, signature }).catch(() => null);
