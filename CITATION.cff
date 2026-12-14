@@ -1,5 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
+license: MIT
 title: "pq-agent-market: AI agents with post-quantum ERC-4337 wallets trading over x402 on BNB Smart Chain"
 type: software
 authors:

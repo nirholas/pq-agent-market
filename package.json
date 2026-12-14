@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "three.ws 3D AI agents with post-quantum (ML-DSA-44) ERC-4337 wallets on BNB Smart Chain, trading data over x402",
+  "license": "MIT",
   "engines": { "node": ">=22.5" },
   "scripts": {
     "start": "node server/index.js",

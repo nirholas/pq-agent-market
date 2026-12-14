@@ -83,6 +83,10 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   (SHA-pinned, contents: read), GEMINI/Copilot/Cursor pointers. 59f7d74 docs/launch/.
   9ea8192 + d553b80 /learn/ explainer with JSON-LD. 08c2e89 README.zh-CN.md.
 
+- LICENSE: MIT (owner approved 2026-12-14 "complete everything"; matches the SPDX headers, the
+  vendored verifier and pq-agent-wallets). `license` set in package.json, mcp/package.json and
+  CITATION.cff. [1bb135]
+
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
@@ -121,8 +125,6 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   server text is escaped or set with `textContent`. Nothing to fix.
 
 ## Awaiting owner
-- LICENSE: the repo has none, though every SPDX header says MIT. Owner's choice; MIT matches
-  the headers and the vendored verifier.
 - Deploy the static site (Pages project exists, currently 522):
   `node scripts/build-site.mjs /tmp/site && npx wrangler pages deploy /tmp/site --project-name pq-agent-market --branch main`,
   then `gh repo edit nirholas/pq-agent-market --homepage https://pq-agent-market.pages.dev/`.
