@@ -3,7 +3,7 @@
 // request with a real ML-DSA-44 voucher, made over HTTP to this server.
 import { WORLD, STALLS, SHOP_SLOTS, frontOf } from '../shared/world.js';
 import { payingFetch } from '../lib/x402-pq.js';
-import { usd } from '../lib/chain.js';
+import { usd, addUsd } from '../lib/chain.js';
 import { digest, reaction } from './products.js';
 
 export const AGENT_DEFS = [
@@ -238,7 +238,7 @@ export class Sim {
 		const body = await response.json();
 		const amountUsd = usd(paid.amount);
 		a.stats.purchases++;
-		a.stats.spentUsd += amountUsd;
+		a.stats.spentUsd = addUsd(a.stats.spentUsd, amountUsd);
 		a.bank.onSpend(amountUsd);
 		this.store.addSpend(a.def.id, amountUsd);
 		this.bus.market({ type: 'paid', agentId: a.def.id, target: targetId, amountUsd, latencyMs: paid.latencyMs });

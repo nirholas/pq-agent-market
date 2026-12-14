@@ -2,7 +2,7 @@
 // the agents' own shops (each agent's digest, paid to the agent's own wallet).
 import { STALLS } from '../shared/world.js';
 import { paymentRequirements, paymentRequiredBody, PaymentError } from '../lib/x402-pq.js';
-import { toWei, usd } from '../lib/chain.js';
+import { toWei, usd, addUsd } from '../lib/chain.js';
 import { digest } from './products.js';
 
 const UPSTREAM_TTL_MS = 30_000;
@@ -67,7 +67,7 @@ export class Market {
 			return { stall: stall.id, source: `${this.cfg.threeWsOrigin}${stall.upstream}`, fetchedAt: new Date(this.cache.get(stall.id).at).toISOString(), data };
 		}, (paid) => {
 			this.stats.stallSales++;
-			this.stats.stallRevenueUsd += usd(paid.amount);
+			this.stats.stallRevenueUsd = addUsd(this.stats.stallRevenueUsd, usd(paid.amount));
 		});
 	}
 
@@ -81,7 +81,7 @@ export class Market {
 		}, (paid) => {
 			const buyer = [...this.agents.values()].find((a) => a.wallet.address.toLowerCase() === paid.payer.toLowerCase());
 			agent.stats.sales++;
-			agent.stats.earnedUsd += usd(paid.amount);
+			agent.stats.earnedUsd = addUsd(agent.stats.earnedUsd, usd(paid.amount));
 			agent.bank.onEarn(usd(paid.amount));
 			this.bus.market({ type: 'sale', sellerId: id, buyerId: buyer?.def.id ?? null, buyer: paid.payer, amountUsd: usd(paid.amount) });
 		});
