@@ -1,0 +1,8 @@
+---
+description: Project rules for pq-agent-market (source of truth is AGENTS.md)
+alwaysApply: true
+---
+
+Follow @AGENTS.md. It holds the layout, the build and test commands, and the safety rules
+(no keys in git, no mainnet broadcast unless the user asked, deterministic addresses, the
+verifier is unaudited).

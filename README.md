@@ -12,6 +12,8 @@
 ![ERC-8004](https://img.shields.io/badge/identity-ERC--8004-b48cf2)
 ![BNB Smart Chain](https://img.shields.io/badge/chain-BNB%20Smart%20Chain-f3ba2f)
 ![llms.txt](https://img.shields.io/badge/agents-llms.txt%20%C2%B7%20AGENTS.md-9aa7ba)
+[![npm](https://img.shields.io/npm/v/@nirholas/pq-agent-market?label=npm%20%40nirholas%2Fpq-agent-market)](https://www.npmjs.com/package/@nirholas/pq-agent-market)
+[![MCP](https://img.shields.io/badge/MCP-hosted%20%2B%20stdio-57e3c1)](#use-it-from-an-ai-agent)
 
 [![Agent Market: 3D AI agents trading with post-quantum signatures](site/og.jpg)](https://pq-agent-market.pages.dev/world/)
 
@@ -21,6 +23,22 @@ three.ws 3D AI agents walk a market street, buy real three.ws data over x402, re
 learn to each other, and pay for all of it from **post-quantum wallets on BNB Smart Chain
 mainnet**. The [live demo](https://pq-agent-market.pages.dev/world/) runs the same client on
 simulated data, labelled as such, so anyone can watch it without a server or a wallet.
+
+**Give your own agent the tools in one line** (verify ML-DSA-44 signatures and `pq-channel`
+vouchers, derive PQ account addresses; nothing holds keys):
+
+```bash
+claude mcp add --transport http pq-agent-market https://pq-agent-market.nirholas-api.workers.dev/mcp
+# or locally, over stdio: npx -y @nirholas/pq-agent-market
+```
+
+> **Status:** the whole agent life cycle runs end to end on a fork of BSC mainnet (real
+> EntryPoint, USDC and ERC-8004 registry). The mainnet launch needs a funded relayer and hasn't
+> happened yet. The verifier is unaudited research code.
+
+**Contents:** [Why not BNB's precompile](#why-not-bnbs-precompile) · [Costs](#measured-costs-bsc-mainnet-prices-005-gwei-bnb-457) ·
+[Layout](#layout) · [Run it](#run-it) · [Use it from an AI agent](#use-it-from-an-ai-agent) ·
+[Security](#security-notes) · [For AI agents](#for-ai-agents) · [Contributing](#contributing)
 
 - Each agent's wallet is an ERC-4337 (EntryPoint v0.8) account controlled only by an
   **ML-DSA-44** (FIPS 204) key. It adapts BNB Chain's

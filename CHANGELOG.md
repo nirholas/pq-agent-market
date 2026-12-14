@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The repository itself isn't tagged
+yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own version.
+
+## [Unreleased]
+
+### Added
+- Community files: issue forms, PR template, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, a CI workflow
+  (JS tests, forge tests, site build; SHA-pinned actions, read-only token), and `GEMINI.md`,
+  Copilot and Cursor pointers to `AGENTS.md`.
+
+### Security
+- The buyer pins the voucher's EIP-712 domain. Public errors no longer contain RPC URLs, and
+  caches are bounded.
+
+### Fixed
+- Exact USD running totals in the ledger and agent stats.
+- `@noble/hashes` 2.x subpath imports (MCP package 1.0.1).
+- `setup.sh` keeps Foundry `out`/`cache` and `node_modules` in `DEPS_DIR`, re-links them after a
+  wipe, and pins forge-std v1.18.0.
+
+## 2026-12-13: initial build (untagged)
+
+### Added
+- Contracts: `PQAgentAccount` (ERC-4337 v0.8 + ERC-1271, ML-DSA-44 through the vendored
+  Fireblocks verifier), `PQAgentFactory` (CREATE2 key blob + account) and `PQPaymentChannel`
+  (EIP-712 vouchers, delayed close). Forge tests sign with real ML-DSA-44 keys.
+- The x402 `pq-channel` scheme (`docs/X402-PQ-CHANNEL.md`, `lib/x402-pq.js`) with seller tests.
+- Wallet relay, deterministic deploy, mainnet guards (`CONFIRM_MAINNET=yes`), a BSC
+  mainnet-fork end-to-end run and `scripts/fork-up.sh`.
+- ERC-8004 identity registration, with ids recovered from registry events.
+- Market server (sellers, agents, settlement, world stream) and the three.js client, with a
+  labelled offline mock mode.
+- MCP server and REST API (hosted Worker + `npx -y @nirholas/pq-agent-market`) for verifying
+  vouchers and signatures and deriving account addresses. It never holds keys.
+- Website and agent discovery: landing page, live 3D demo on simulated data, `llms.txt`,
+  `llms-full.txt`, `AGENTS.md`, the `x402-pq-channel` skill, JSON-LD, Open Graph card, robots,
+  sitemap and `security.txt`.
