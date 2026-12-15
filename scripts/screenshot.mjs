@@ -26,8 +26,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const [urlArg, outArg = join(tmpdir(), 'agent-market-screenshots'), waitArg = '10000'] = process.argv.slice(2);
-const waitMs = Number(waitArg);
+// An empty argument means "default", so `'' out/ 20000` keeps the mock dev server.
+const [urlArg, outArg, waitArg] = process.argv.slice(2).map((a) => a || undefined);
+const out = outArg ?? join(tmpdir(), 'agent-market-screenshots');
+const waitMs = Number(waitArg ?? 10_000);
 const stepTimeout = Number(process.env.STEP_TIMEOUT_MS || 120_000);
 
 // Fixed views. `view` is [camera position, look-at target]; no view keeps the default camera.
@@ -75,9 +77,9 @@ async function startDevServer() {
 const chromium = await loadChromium();
 const server = urlArg ? null : await startDevServer();
 const url = urlArg || server.url;
-const single = outArg.endsWith('.png');
+const single = out.endsWith('.png');
 const shots = single ? SHOTS.slice(0, 1) : SHOTS;
-mkdirSync(single ? dirname(outArg) : outArg, { recursive: true });
+mkdirSync(single ? dirname(out) : out, { recursive: true });
 
 const browser = await chromium.launch({
 	executablePath: process.env.CHROME || undefined,
@@ -114,7 +116,7 @@ try {
 			});
 			// Simulated data must say so on screen (AGENTS.md); a live page shows its own mode.
 			if (url.includes('mock=1') && !/MOCK DATA/.test(state.badge ?? '')) tag(`mode badge reads "${state.badge}", expected MOCK DATA`);
-			const file = single ? outArg : join(outArg, `${shot.name}.png`);
+			const file = single ? out : join(out, `${shot.name}.png`);
 			await page.screenshot({ path: file });
 			results.push({ shot: shot.name, file, ...state });
 		} catch (e) {

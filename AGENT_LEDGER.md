@@ -177,6 +177,14 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   server text is escaped or set with `textContent`. Nothing to fix.
 
 ## Awaiting owner
+- 12-15 04:10: the permission classifier now blocks the agent's Cloudflare deploys (Worker AND
+  Pages). Live state: the Worker still reports the OLD factory 0xaC51…849c (`/v1/tools/
+  shared_contract_addresses`), and both Pages sites lack the latest docs (market llms-full.txt has
+  the pre-replay-safe X402-PQ-CHANNEL.md; wallets llms.txt is one line behind). Run:
+  `set -a; . ~/.config/agent-api-kit/cloudflare-2.env; set +a; cd ~/pq-agent-market && npx wrangler deploy`
+  then `set -a; . ~/.config/forklift-simulator/cloudflare.env; set +a` and
+  `node scripts/build-site.mjs /tmp/pqm-site && npx wrangler pages deploy /tmp/pqm-site --project-name pq-agent-market --branch main`
+  (same for ~/pq-agent-wallets with /tmp/pqw-site and `--project-name pq-agent-wallets`).
 - npm publish of `@nirholas/pq-agent-market` 1.0.2 (committed in 6a71229; npm still has 1.0.1).
   The permission classifier blocked `npm publish` from the agent, so run it yourself:
   `node scripts/pack-mcp.js && npm_config_cache=/tmp/npm-cache npm publish ./dist-npm --access public`.
