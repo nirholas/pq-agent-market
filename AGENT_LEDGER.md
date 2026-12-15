@@ -95,6 +95,15 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   ~/.config/agent-api-kit/cloudflare-2.env; site as in scripts/build-site.mjs with
   ~/.config/forklift-simulator/cloudflare.env. [1bb135]
 
+- 12-15 (backlog 3 + 4, handed over by the owner session), 9f194cf: the settler follows the
+  channel's CloseStarted/Deposited/Withdrawn logs (a top-up cancels a close) instead of reading up
+  to 50 channels a minute; it reads each open channel once at start or after SETTLE_LOG_MAX_LAG
+  blocks, and reads again whenever getLogs fails. `GET /api/metrics` (Prometheus) for vouchers,
+  redemptions by result, gas vs budget, unredeemed/closing channels, agents, 429s. 47/47 JS tests;
+  dry-mode smoke 200 with the right content type. Also `scripts/check-links.mjs` (0 broken, 36 URLs).
+- 12-15: both Pages sites redeployed so the GPC change (b7d1ab1 here, 37ca880 in wallets) is live:
+  /.well-known/gpc.json 200 on both, the notice is on both homepages.
+
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
@@ -157,9 +166,6 @@ Ranked by impact / effort.
    would need updating. It's free now and impossible after deployment.
 2. Key rotation or recovery for agent wallets (high, medium): a lost seed strands the wallet;
    today the only defence is the backup in deploy/README.md.
-3. Settler: follow `CloseStarted` logs instead of polling `channel()` each minute (medium, low).
-4. `/api/metrics` (Prometheus text) for vouchers accepted, redemptions, gas spent and 429s
-   (medium, low).
 5. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
    about 1.2M gas less per signature. Watch bnb-chain/bsc#3917.
 6. Commit a Playwright screenshot script for the 3D view (low, low); run it on a quiet machine.
