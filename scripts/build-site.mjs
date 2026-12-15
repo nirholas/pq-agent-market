@@ -46,7 +46,7 @@ let world = readFileSync(join(root, 'web/index.html'), 'utf8');
 world = world.replace('</title>', `</title>${head}`);
 world = world.replace(
 	'<footer id="hint">',
-	`<a id="sim-note" href="/" style="position:fixed;left:50%;transform:translateX(-50%);bottom:44px;z-index:20;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,20,28,.78);padding:7px 12px;border-radius:999px;text-decoration:none;backdrop-filter:blur(6px)">Simulated demo data · <u>what is this?</u> · <span style="color:#9fe8b8">★ GitHub</span></a>\n\t<footer id="hint">`,
+	`<a id="sim-note" href="/" style="position:fixed;left:50%;transform:translateX(-50%);bottom:44px;z-index:20;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,20,28,.78);padding:7px 12px;border-radius:999px;text-decoration:none;backdrop-filter:blur(6px)">Simulated demo data · <u>what is this?</u> · <span style="color:#9fe8b8">★ GitHub</span><span id="gpc-note" hidden> · Opt-out preference signal honored</span></a><script>if (navigator.globalPrivacyControl === true) document.getElementById('gpc-note').hidden = false;</script>\n\t<footer id="hint">`,
 );
 mkdirSync(join(out, 'world'), { recursive: true });
 writeFileSync(join(out, 'world/index.html'), world);
