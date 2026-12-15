@@ -25,7 +25,7 @@ const post = async (tool, body) => {
 // Published deterministic mainnet addresses (README / docs); the refactor must not move them.
 const EXPECTED = {
 	verifier: '0x59B2a92128898C9c2760b84A5021971F37428fB2',
-	factory: '0x12235a7F8a9f85e38B1656Ce88Fee1bFB775223c',
+	factory: '0x1DB5e5c55eab2B5e34Fd8Ca0013DCEE293B4034E',
 	channel: '0xCbc9B019BbA79a12b166093cccfF469247777A62',
 };
 

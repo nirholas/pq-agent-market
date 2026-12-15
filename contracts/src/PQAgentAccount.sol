@@ -24,6 +24,10 @@ import {IMLDSAVerifier} from "../vendor/fireblocks-mldsa/IMLDSAVerifier.sol";
 ///         The key can be rotated by the account itself. For ERC-1271 only, the previous
 ///         key stays valid for `ROTATION_GRACE`, so vouchers the account already handed
 ///         out can still be redeemed; UserOperations need the current key at once.
+///         Recovery: the account may name a guardian (any address; another PQAgentAccount
+///         keeps the setup post-quantum). The guardian can only *propose* a new key; it takes
+///         effect after `recoveryDelay` (at least MIN_RECOVERY_DELAY), during which the current
+///         key can cancel it. The guardian never controls funds.
 ///         The verifier is UNAUDITED research code: hold small balances only.
 contract PQAgentAccount is IAccount, IERC1271 {
     uint256 internal constant SIG_VALIDATION_FAILED = 1;
@@ -33,6 +37,8 @@ contract PQAgentAccount is IAccount, IERC1271 {
     /// @notice How long the previous key still signs ERC-1271 messages after a rotation:
     ///         as long as PQPaymentChannel's close delay, so no seller loses a voucher.
     uint256 public constant ROTATION_GRACE = 1 days;
+    /// @notice The shortest recovery delay a guardian may be given.
+    uint64 public constant MIN_RECOVERY_DELAY = 2 days;
 
     bytes32 internal constant DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -49,6 +55,13 @@ contract PQAgentAccount is IAccount, IERC1271 {
     address public previousPkBlob;
     uint64 public previousValidUntil;
 
+    /// @notice Who may propose a new key if this account's key is lost (0 = nobody).
+    address public guardian;
+    uint64 public recoveryDelay;
+    /// @notice A proposed recovery key blob and when it may take effect.
+    address public pendingRecoveryBlob;
+    uint64 public recoveryReadyAt;
+
     struct Call {
         address target;
         uint256 value;
@@ -56,10 +69,17 @@ contract PQAgentAccount is IAccount, IERC1271 {
     }
 
     event KeyRotated(address indexed previousBlob, address indexed newBlob, uint64 previousValidUntil);
+    event GuardianSet(address indexed guardian, uint64 recoveryDelay);
+    event RecoveryStarted(address indexed newBlob, uint64 readyAt);
+    event RecoveryCancelled(address indexed newBlob);
 
     error OnlyEntryPoint();
     error OnlySelf();
     error BadBlob();
+    error OnlyGuardian();
+    error DelayTooShort();
+    error NoRecovery();
+    error RecoveryNotReady();
     error PrefundFailed();
     error CallFailed(uint256 index, bytes reason);
 
@@ -106,12 +126,47 @@ contract PQAgentAccount is IAccount, IERC1271 {
     ///         it generated (vendor docs/SAFETY.md 3.1 shape b).
     function rotateKey(address newPkBlob) external {
         if (msg.sender != address(this)) revert OnlySelf();
+        _clearRecovery();
+        _rotate(newPkBlob);
+    }
+
+    /// @notice Name (or remove, with address 0) the guardian. Self-call only. Changing the
+    ///         guardian cancels any recovery in progress.
+    function setGuardian(address guardian_, uint64 recoveryDelay_) external {
+        if (msg.sender != address(this)) revert OnlySelf();
+        if (guardian_ != address(0) && recoveryDelay_ < MIN_RECOVERY_DELAY) revert DelayTooShort();
+        _clearRecovery();
+        guardian = guardian_;
+        recoveryDelay = guardian_ == address(0) ? 0 : recoveryDelay_;
+        emit GuardianSet(guardian_, recoveryDelay);
+    }
+
+    /// @notice Guardian only: propose `newPkBlob` (deploy it first with
+    ///         PQAgentFactory.deployBlob). It can take effect after `recoveryDelay`.
+    function startRecovery(address newPkBlob) external {
+        if (guardian == address(0) || msg.sender != guardian) revert OnlyGuardian();
         if (newPkBlob.code.length != BLOB_BYTES || newPkBlob == pkBlob) revert BadBlob();
-        uint64 until = uint64(block.timestamp + ROTATION_GRACE);
-        previousPkBlob = pkBlob;
-        previousValidUntil = until;
-        pkBlob = newPkBlob;
-        emit KeyRotated(previousPkBlob, newPkBlob, until);
+        pendingRecoveryBlob = newPkBlob;
+        uint64 readyAt = uint64(block.timestamp) + recoveryDelay;
+        recoveryReadyAt = readyAt;
+        emit RecoveryStarted(newPkBlob, readyAt);
+    }
+
+    /// @notice The current key (self-call) or the guardian can cancel a pending recovery.
+    function cancelRecovery() external {
+        if (msg.sender != address(this) && msg.sender != guardian) revert OnlySelf();
+        if (pendingRecoveryBlob == address(0)) revert NoRecovery();
+        _clearRecovery();
+    }
+
+    /// @notice Anyone may finish a recovery once its delay has passed.
+    function completeRecovery() external {
+        address blob = pendingRecoveryBlob;
+        if (blob == address(0)) revert NoRecovery();
+        if (block.timestamp < recoveryReadyAt) revert RecoveryNotReady();
+        pendingRecoveryBlob = address(0);
+        recoveryReadyAt = 0;
+        _rotate(blob);
     }
 
     /// @notice The hash this account's key actually signs for ERC-1271: `hash` wrapped in
@@ -133,6 +188,23 @@ contract PQAgentAccount is IAccount, IERC1271 {
     /// @dev The ERC-8004 identity registry mints an ERC-721 to this account.
     function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
         return this.onERC721Received.selector;
+    }
+
+    function _rotate(address newPkBlob) internal {
+        if (newPkBlob.code.length != BLOB_BYTES || newPkBlob == pkBlob) revert BadBlob();
+        uint64 until = uint64(block.timestamp + ROTATION_GRACE);
+        previousPkBlob = pkBlob;
+        previousValidUntil = until;
+        pkBlob = newPkBlob;
+        emit KeyRotated(previousPkBlob, newPkBlob, until);
+    }
+
+    function _clearRecovery() internal {
+        address pending = pendingRecoveryBlob;
+        if (pending == address(0)) return;
+        pendingRecoveryBlob = address(0);
+        recoveryReadyAt = 0;
+        emit RecoveryCancelled(pending);
     }
 
     function _verifyWith(address blob, bytes32 hash, bytes calldata signature) internal view returns (bool) {

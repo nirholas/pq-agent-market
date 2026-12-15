@@ -116,11 +116,19 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
   the new key at once. For ERC-1271 the previous key stays valid for `ROTATION_GRACE` (1 day,
   equal to the channel close delay). Otherwise a payer could rotate right after paying and void
   every seller's unredeemed vouchers. A seller whose cached key no longer verifies drops it and
-  asks the chain. Recovery of a *lost* seed is still not possible (see Backlog).
-- Address change from F8/F9: only the factory moves, to
-  0x12235a7F8a9f85e38B1656Ce88Fee1bFB775223c (was 0xaC51A7…849a3c). The verifier (0x59B2…8fB2)
+  asks the chain. Recovery of a *lost* seed: F11.
+- F11 · guardian recovery (the last backlog item that moves addresses): `setGuardian(guardian,
+  delay)` by self-call (delay ≥ `MIN_RECOVERY_DELAY` = 2 days); the guardian calls
+  `startRecovery(newBlob)`; the current key or the guardian can `cancelRecovery()`; anyone can
+  `completeRecovery()` after the delay, which rotates with the usual 1-day ERC-1271 grace. A
+  normal rotation or a guardian change cancels a pending recovery. The guardian never controls
+  funds. How-to: docs/WALLET.md.
+- Address change from F8/F9/F11: only the factory moves, to
+  0x1DB5e5c55eab2B5e34Fd8Ca0013DCEE293B4034E (was 0xaC51A7…849a3c). The verifier (0x59B2…8fB2)
   and channel (0xCbc9…7A62) keep their addresses: their committed artifacts were kept,
-  because a newer forge emits different metadata bytes for unchanged source.
+  because a newer forge emits different metadata bytes for unchanged source. Rebuilding the
+  account therefore moves the factory address even when the code is the same: the committed
+  artifacts, not a local rebuild, define it.
 - F10 · backlog 7: `payingFetch({ sendPublicKey: 'auto' })` sends the 1,312-byte key only with
   the first voucher on a channel (derived from the stored running total, so it survives
   restarts). The agents use it; the in-memory `keySent` flag is gone.
@@ -212,13 +220,9 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 
 ## Backlog
 Ranked by impact / effort.
-1. Recovery for a lost seed (high, medium): rotation (F9) needs the current key. A guardian
-   (e.g. a second ML-DSA key or a timelocked EOA) able to call `rotateKey` after a delay would
-   cover loss. Note this changes the account bytecode and the factory address again, so do it
-   before any mainnet deploy or not at all.
-2. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
+1. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
    about 1.2M gas less per signature. Watch bnb-chain/bsc#3917.
-3. Run `scripts/screenshot.mjs` on a quiet machine and commit the screenshots to docs/ (low,
+2. Run `scripts/screenshot.mjs` on a quiet machine and commit the screenshots to docs/ (low,
    low).
 
 ## Ideas for other repos

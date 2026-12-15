@@ -298,4 +298,82 @@ contract PQAgentTest is Test {
         ep.handleOps(ops, bundler); // the inner call reverts with BadBlob; the key is unchanged
         assertEq(acct.pkBlob(), current);
     }
+
+    // ---------------------------------------------------------------- recovery
+
+    function _selfCall(PQAgentAccount acct, uint256 nonce, bytes memory data, bytes32 signer) internal {
+        _submit(_op(address(acct), nonce, "", abi.encodeCall(PQAgentAccount.execute, (address(acct), 0, data)), 2_000_000), signer);
+    }
+
+    function _deployedBlob(bytes32 seed) internal returns (address blobAddr) {
+        (, bytes memory blob) = _key(seed);
+        blobAddr = factory.deployBlob(blob);
+    }
+
+    function test_guardianRecoversALostKeyAfterTheDelay() public {
+        PQAgentAccount acct = _deploy(SEED);
+        address guardian = makeAddr("guardian");
+        _selfCall(acct, 1, abi.encodeCall(PQAgentAccount.setGuardian, (guardian, 2 days)), SEED);
+        assertEq(acct.guardian(), guardian);
+
+        // SEED is "lost": the guardian proposes OTHER_SEED's blob
+        address newBlob = _deployedBlob(OTHER_SEED);
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(PQAgentAccount.OnlyGuardian.selector);
+        acct.startRecovery(newBlob);
+        vm.prank(guardian);
+        acct.startRecovery(newBlob);
+
+        vm.expectRevert(PQAgentAccount.RecoveryNotReady.selector);
+        acct.completeRecovery();
+        vm.warp(block.timestamp + 2 days);
+        acct.completeRecovery(); // anyone may finish it
+        assertEq(acct.pkBlob(), newBlob);
+
+        // the recovered key controls the wallet
+        _submit(_op(address(acct), 2, "", abi.encodeCall(PQAgentAccount.execute, (address(0xBEEF), 1, "")), 2_000_000), OTHER_SEED);
+        assertEq(address(0xBEEF).balance, 1);
+    }
+
+    function test_ownerCancelsAHostileRecovery() public {
+        PQAgentAccount acct = _deploy(SEED);
+        address guardian = makeAddr("guardian");
+        _selfCall(acct, 1, abi.encodeCall(PQAgentAccount.setGuardian, (guardian, 3 days)), SEED);
+        address attackerBlob = _deployedBlob(OTHER_SEED);
+        vm.prank(guardian);
+        acct.startRecovery(attackerBlob);
+        _selfCall(acct, 2, abi.encodeCall(PQAgentAccount.cancelRecovery, ()), SEED);
+        assertEq(acct.pendingRecoveryBlob(), address(0));
+        vm.warp(block.timestamp + 3 days);
+        vm.expectRevert(PQAgentAccount.NoRecovery.selector);
+        acct.completeRecovery();
+        assertTrue(acct.pkBlob() != attackerBlob);
+    }
+
+    function test_guardianRulesAndLimits() public {
+        PQAgentAccount acct = _deploy(SEED);
+        address guardian = makeAddr("guardian");
+        vm.expectRevert(PQAgentAccount.OnlySelf.selector);
+        acct.setGuardian(guardian, 2 days); // not a self-call
+        vm.prank(guardian);
+        vm.expectRevert(PQAgentAccount.OnlyGuardian.selector);
+        acct.startRecovery(address(0x1234)); // no guardian set yet
+
+        // a delay under MIN_RECOVERY_DELAY is refused (the inner call reverts; nothing changes)
+        _selfCall(acct, 1, abi.encodeCall(PQAgentAccount.setGuardian, (guardian, 1 days)), SEED);
+        assertEq(acct.guardian(), address(0));
+
+        _selfCall(acct, 2, abi.encodeCall(PQAgentAccount.setGuardian, (guardian, 2 days)), SEED);
+        vm.prank(guardian);
+        vm.expectRevert(PQAgentAccount.BadBlob.selector);
+        acct.startRecovery(address(0x1234)); // not a key blob
+
+        // removing the guardian cancels a pending recovery
+        address newBlob = _deployedBlob(OTHER_SEED);
+        vm.prank(guardian);
+        acct.startRecovery(newBlob);
+        _selfCall(acct, 3, abi.encodeCall(PQAgentAccount.setGuardian, (address(0), 0)), SEED);
+        assertEq(acct.pendingRecoveryBlob(), address(0));
+        assertEq(acct.guardian(), address(0));
+    }
 }
