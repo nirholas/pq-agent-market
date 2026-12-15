@@ -90,10 +90,14 @@ contract PQAgentTest is Test {
     }
 
     function _deploy(bytes32 seed) internal returns (PQAgentAccount acct) {
+        return _deploySalted(seed, bytes32(0));
+    }
+
+    function _deploySalted(bytes32 seed, bytes32 salt) internal returns (PQAgentAccount acct) {
         (, bytes memory blob) = _key(seed);
-        address predicted = factory.getAddress(factory.blobAddress(blob), bytes32(0));
+        address predicted = factory.getAddress(factory.blobAddress(blob), salt);
         vm.deal(predicted, 1 ether);
-        bytes memory initCode = abi.encodePacked(address(factory), abi.encodeCall(factory.createAccount, (blob, bytes32(0))));
+        bytes memory initCode = abi.encodePacked(address(factory), abi.encodeCall(factory.createAccount, (blob, salt)));
         bytes memory callData = abi.encodeCall(PQAgentAccount.execute, (predicted, 0, ""));
         uint256 gasUsed = _submit(_op(predicted, 0, initCode, callData, 9_000_000), seed);
         console.log("deploy UserOp (blob + account + PQ validation) gas:", gasUsed);
@@ -140,8 +144,10 @@ contract PQAgentTest is Test {
     function test_erc1271() public {
         PQAgentAccount acct = _deploy(SEED);
         bytes32 h = keccak256("hello");
-        assertEq(acct.isValidSignature(h, _sign(SEED, h)), bytes4(0x1626ba7e));
-        assertEq(acct.isValidSignature(h, _sign(OTHER_SEED, h)), bytes4(0xffffffff));
+        assertEq(acct.isValidSignature(h, _sign(SEED, acct.replaySafeHash(h))), bytes4(0x1626ba7e));
+        assertEq(acct.isValidSignature(h, _sign(OTHER_SEED, acct.replaySafeHash(h))), bytes4(0xffffffff));
+        // a signature over the raw hash is not accepted: it must be bound to this account
+        assertEq(acct.isValidSignature(h, _sign(SEED, h)), bytes4(0xffffffff));
         assertEq(acct.isValidSignature(h, hex"00"), bytes4(0xffffffff));
     }
 
@@ -159,7 +165,7 @@ contract PQAgentTest is Test {
 
         // three vouchers off-chain; only the latest is redeemed
         uint256 cumulative = 0.003e18;
-        bytes memory sig = _sign(SEED, ch.voucherDigest(address(acct), payee, address(usdc), cumulative));
+        bytes memory sig = _sign(SEED, acct.replaySafeHash(ch.voucherDigest(address(acct), payee, address(usdc), cumulative)));
         uint256 g = gasleft();
         ch.redeem(address(acct), payee, IERC20(address(usdc)), cumulative, sig);
         console.log("redeem (ERC-1271 ML-DSA check) gas:", g - gasleft());
@@ -168,16 +174,16 @@ contract PQAgentTest is Test {
         vm.expectRevert(PQPaymentChannel.NothingToRedeem.selector);
         ch.redeem(address(acct), payee, IERC20(address(usdc)), cumulative, sig);
 
-        bytes memory tooMuch = _sign(SEED, ch.voucherDigest(address(acct), payee, address(usdc), 2e18));
+        bytes memory tooMuch = _sign(SEED, acct.replaySafeHash(ch.voucherDigest(address(acct), payee, address(usdc), 2e18)));
         vm.expectRevert(PQPaymentChannel.ExceedsDeposit.selector);
         ch.redeem(address(acct), payee, IERC20(address(usdc)), 2e18, tooMuch);
 
-        bytes memory forged = _sign(OTHER_SEED, ch.voucherDigest(address(acct), payee, address(usdc), 0.004e18));
+        bytes memory forged = _sign(OTHER_SEED, acct.replaySafeHash(ch.voucherDigest(address(acct), payee, address(usdc), 0.004e18)));
         vm.expectRevert(PQPaymentChannel.BadVoucher.selector);
         ch.redeem(address(acct), payee, IERC20(address(usdc)), 0.004e18, forged);
 
         // a voucher for another payee cannot be moved onto this channel
-        bytes memory otherPayee = _sign(SEED, ch.voucherDigest(address(acct), address(0xD00D), address(usdc), 0.004e18));
+        bytes memory otherPayee = _sign(SEED, acct.replaySafeHash(ch.voucherDigest(address(acct), address(0xD00D), address(usdc), 0.004e18)));
         vm.expectRevert(PQPaymentChannel.BadVoucher.selector);
         ch.redeem(address(acct), payee, IERC20(address(usdc)), 0.004e18, otherPayee);
     }
@@ -207,5 +213,89 @@ contract PQAgentTest is Test {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(pkey, ch.voucherDigest(payer, payee, address(usdc), 0.5e18));
         ch.redeem(payer, payee, IERC20(address(usdc)), 0.5e18, abi.encodePacked(r, s, v));
         assertEq(usdc.balanceOf(payee), 0.5e18);
+    }
+
+    function test_erc1271SignatureCannotBeReplayedOnAnotherAccountWithTheSameKey() public {
+        PQAgentAccount a = _deploySalted(SEED, bytes32(0));
+        PQAgentAccount b = _deploySalted(SEED, bytes32(uint256(1)));
+        assertEq(a.pkBlob(), b.pkBlob(), "same key");
+        bytes32 h = keccak256("permit");
+        bytes memory sigForA = _sign(SEED, a.replaySafeHash(h));
+        assertEq(a.isValidSignature(h, sigForA), bytes4(0x1626ba7e));
+        assertEq(b.isValidSignature(h, sigForA), bytes4(0xffffffff));
+    }
+
+    function test_rotateKeyOnlyBySelf() public {
+        PQAgentAccount acct = _deploy(SEED);
+        vm.expectRevert(PQAgentAccount.OnlySelf.selector);
+        acct.rotateKey(address(0x1234));
+    }
+
+    function _rotate(PQAgentAccount acct, uint256 nonce, bytes32 newSeed) internal returns (address newBlob) {
+        (, bytes memory blob) = _key(newSeed);
+        newBlob = factory.blobAddress(blob);
+        PQAgentAccount.Call[] memory calls = new PQAgentAccount.Call[](2);
+        calls[0] = PQAgentAccount.Call(address(factory), 0, abi.encodeCall(PQAgentFactory.deployBlob, (blob)));
+        calls[1] = PQAgentAccount.Call(address(acct), 0, abi.encodeCall(PQAgentAccount.rotateKey, (newBlob)));
+        PackedUserOperation memory op = _op(address(acct), nonce, "", abi.encodeCall(PQAgentAccount.executeBatch, (calls)), 2_000_000);
+        op.accountGasLimits = bytes32((uint256(2_000_000) << 128) | 6_000_000); // the 20 KB blob deploy needs ~4.4M
+        uint256 gasUsed = _submit(op, SEED);
+        console.log("rotate key UserOp (new blob + rotate) gas:", gasUsed);
+        assertEq(acct.pkBlob(), newBlob, "rotation took effect");
+    }
+
+    function test_rotateKey_newKeyControlsUserOps_oldKeyKeepsErc1271ForTheGracePeriod() public {
+        PQAgentAccount acct = _deploy(SEED);
+        address oldBlob = acct.pkBlob();
+        address newBlob = _rotate(acct, 1, OTHER_SEED);
+        assertEq(acct.pkBlob(), newBlob);
+        assertEq(acct.previousPkBlob(), oldBlob);
+
+        PackedUserOperation memory op =
+            _op(address(acct), 2, "", abi.encodeCall(PQAgentAccount.execute, (address(0xBEEF), 1, "")), 2_000_000);
+        op.signature = _sign(SEED, ep.getUserOpHash(op));
+        PackedUserOperation[] memory ops = new PackedUserOperation[](1);
+        ops[0] = op;
+        vm.prank(bundler, bundler);
+        vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOp.selector, 0, "AA24 signature error"));
+        ep.handleOps(ops, bundler);
+        _submit(_op(address(acct), 2, "", abi.encodeCall(PQAgentAccount.execute, (address(0xBEEF), 1, "")), 2_000_000), OTHER_SEED);
+        assertEq(address(0xBEEF).balance, 1);
+
+        bytes32 h = keccak256("voucher");
+        bytes memory oldSig = _sign(SEED, acct.replaySafeHash(h));
+        bytes memory newSig = _sign(OTHER_SEED, acct.replaySafeHash(h));
+        assertEq(acct.isValidSignature(h, oldSig), bytes4(0x1626ba7e));
+        assertEq(acct.isValidSignature(h, newSig), bytes4(0x1626ba7e));
+        vm.warp(block.timestamp + acct.ROTATION_GRACE() + 1);
+        assertEq(acct.isValidSignature(h, oldSig), bytes4(0xffffffff));
+        assertEq(acct.isValidSignature(h, newSig), bytes4(0x1626ba7e));
+    }
+
+    function test_sellerRedeemsAnOldKeyVoucherAfterTheRotation() public {
+        PQAgentAccount acct = _deploy(SEED);
+        usdc.mint(address(acct), 1e18);
+        PQAgentAccount.Call[] memory calls = new PQAgentAccount.Call[](2);
+        calls[0] = PQAgentAccount.Call(address(usdc), 0, abi.encodeCall(IERC20.approve, (address(ch), type(uint256).max)));
+        calls[1] = PQAgentAccount.Call(address(ch), 0, abi.encodeCall(PQPaymentChannel.deposit, (payee, IERC20(address(usdc)), 1e18)));
+        _submit(_op(address(acct), 1, "", abi.encodeCall(PQAgentAccount.executeBatch, (calls)), 2_000_000), SEED);
+        bytes memory sig = _sign(SEED, acct.replaySafeHash(ch.voucherDigest(address(acct), payee, address(usdc), 0.3e18)));
+        _rotate(acct, 2, OTHER_SEED); // the payer rotates right after paying
+        ch.redeem(address(acct), payee, IERC20(address(usdc)), 0.3e18, sig);
+        assertEq(usdc.balanceOf(payee), 0.3e18);
+    }
+
+    function test_rotateKeyRejectsNonBlobs() public {
+        PQAgentAccount acct = _deploy(SEED);
+        address current = acct.pkBlob();
+        PQAgentAccount.Call[] memory calls = new PQAgentAccount.Call[](1);
+        calls[0] = PQAgentAccount.Call(address(acct), 0, abi.encodeCall(PQAgentAccount.rotateKey, (current)));
+        PackedUserOperation memory op = _op(address(acct), 1, "", abi.encodeCall(PQAgentAccount.executeBatch, (calls)), 2_000_000);
+        op.signature = _sign(SEED, ep.getUserOpHash(op));
+        PackedUserOperation[] memory ops = new PackedUserOperation[](1);
+        ops[0] = op;
+        vm.prank(bundler, bundler);
+        ep.handleOps(ops, bundler); // the inner call reverts with BadBlob; the key is unchanged
+        assertEq(acct.pkBlob(), current);
     }
 }

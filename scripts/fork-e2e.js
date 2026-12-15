@@ -5,12 +5,12 @@
 //   (1 UserOp) → three ML-DSA-44 vouchers verified by the x402 seller → redeem.
 //
 //   ./scripts/fork.sh &   MODE=fork node scripts/deploy.js   node scripts/fork-e2e.js
-import { encodeFunctionData, parseEventLogs, formatEther, getAddress } from 'viem';
+import { encodeFunctionData, parseEventLogs, formatEther, getAddress, parseAbi } from 'viem';
 import { randomBytes } from '@noble/hashes/utils.js';
 import { loadConfig, makeClients, ERC20_ABI, IDENTITY_ABI, toWei, usd, ensureRelayerReady } from '../lib/chain.js';
 import { AgentWallet, Relay } from '../lib/wallet.js';
 import { Store } from '../lib/store.js';
-import { ChannelSeller, CHANNEL_ABI, voucherDigest, paymentRequirements, encodePaymentHeader, SCHEME, NETWORK } from '../lib/x402-pq.js';
+import { ChannelSeller, CHANNEL_ABI, voucherDigest, replaySafeHash, paymentRequirements, encodePaymentHeader, SCHEME, NETWORK } from '../lib/x402-pq.js';
 import { forkMintUsdc, sendBnb, sendUsdc } from '../lib/funding.js';
 import { bytesToHex } from '../lib/pq.js';
 
@@ -51,6 +51,9 @@ console.log('deposit', r2.txHash, cost(r2.gasUsed));
 const onchainDigest = await pub.readContract({ address: cfg.contracts.channel, abi: CHANNEL_ABI, functionName: 'voucherDigest', args: [agent.address, payee, cfg.usdc, 123n] });
 const localDigest = voucherDigest({ channel: cfg.contracts.channel, payer: agent.address, payee, token: cfg.usdc, cumulative: 123n });
 if (onchainDigest !== localDigest) throw new Error('voucher digest mismatch');
+// and the account's ERC-1271 wrapper must match lib/replay-safe.js
+const onchainSafe = await pub.readContract({ address: agent.address, abi: parseAbi(['function replaySafeHash(bytes32) view returns (bytes32)']), functionName: 'replaySafeHash', args: [localDigest] });
+if (onchainSafe !== replaySafeHash({ account: agent.address, chainId: 56, hash: localDigest })) throw new Error('replaySafeHash mismatch');
 
 // 3. three paid requests, verified by the x402 seller
 const seller = new ChannelSeller({ cfg, pub, store });
@@ -59,14 +62,14 @@ let cumulative = 0n;
 for (let i = 0; i < 3; i++) {
 	cumulative += toWei(0.001);
 	const digest = voucherDigest({ channel: cfg.contracts.channel, payer: agent.address, payee, token: cfg.usdc, cumulative });
-	const payload = { payer: agent.address, payee, token: cfg.usdc, cumulative: cumulative.toString(), signature: agent.signDigest(digest) };
+	const payload = { payer: agent.address, payee, token: cfg.usdc, cumulative: cumulative.toString(), signature: agent.signErc1271(digest) };
 	if (i === 0) payload.publicKey = bytesToHex(agent.publicKey);
 	const t0 = performance.now();
 	const ok = await seller.verify(encodePaymentHeader({ x402Version: 2, scheme: SCHEME, network: NETWORK, accepted: req, payload }), req);
 	console.log(`voucher ${i + 1}: +${usd(ok.amount)} USDC, total ${usd(ok.cumulative)}, verified in ${(performance.now() - t0).toFixed(1)} ms`);
 }
 // replay of the last voucher must fail
-const replayPayload = { payer: agent.address, payee, token: cfg.usdc, cumulative: cumulative.toString(), signature: agent.signDigest(voucherDigest({ channel: cfg.contracts.channel, payer: agent.address, payee, token: cfg.usdc, cumulative })) };
+const replayPayload = { payer: agent.address, payee, token: cfg.usdc, cumulative: cumulative.toString(), signature: agent.signErc1271(voucherDigest({ channel: cfg.contracts.channel, payer: agent.address, payee, token: cfg.usdc, cumulative })) };
 await seller.verify(encodePaymentHeader({ x402Version: 2, scheme: SCHEME, network: NETWORK, accepted: req, payload: replayPayload }), req).then(
 	() => {
 		throw new Error('replayed voucher was accepted');

@@ -221,12 +221,11 @@ export class Sim {
 		const url = `${this.internalUrl}${path}`;
 		this.bus.market({ type: 'request', agentId: a.def.id, target: targetId, url: `${this.cfg.publicUrl}${path}` });
 		a.state = 'queueing';
-		const sendPublicKey = !a.keySent;
 		const { response, paid } = await payingFetch(url, {
 			wallet: a.wallet,
 			store: this.store,
 			cfg: this.cfg,
-			sendPublicKey,
+			sendPublicKey: 'auto', // only with the first voucher on each channel
 			maxPrice: this.maxPrice,
 			expectPayTo,
 			ensureDeposit: (payee, needed) => a.bank.ensureDeposit(payee, needed),
@@ -240,7 +239,6 @@ export class Sim {
 			},
 		});
 		if (!paid) throw new Error(`${path} did not ask for payment (HTTP ${response.status})`);
-		a.keySent = true;
 		const body = await response.json();
 		const amountUsd = usd(paid.amount);
 		a.stats.purchases++;

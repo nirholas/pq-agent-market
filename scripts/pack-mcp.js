@@ -21,6 +21,7 @@ const FILES = [
 	'lib/pq.js',
 	'lib/address.js',
 	'lib/x402-pq.js',
+	'lib/replay-safe.js',
 	'contracts/artifacts/MLDSA44Verifier.json',
 	'contracts/artifacts/PQAgentAccount.json',
 	'contracts/artifacts/PQAgentFactory.json',

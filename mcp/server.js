@@ -19,6 +19,7 @@ import { HELPER_RUNTIME } from './helper-runtime.js';
 import { PK_BYTES, SIG_BYTES, BLOB_BYTES, verifyBytes, hexToBytes, assertNonDegenerate } from '../lib/pq.js';
 import { deploymentPlan, accountAddresses, ENTRY_POINT_V08 } from '../lib/address.js';
 import { SCHEME, NETWORK, VOUCHER_TYPES, domain, voucherDigest, paymentRequirements } from '../lib/x402-pq.js';
+import { replaySafeHash } from '../lib/replay-safe.js';
 
 const REPO = 'https://github.com/nirholas/pq-agent-market';
 const SITE = 'https://pq-agent-market.pages.dev';
@@ -233,15 +234,17 @@ const tools = [
 			if (!publicKey) throw new ToolError('ML-DSA-44 vouchers need the payer\'s publicKey.');
 			const pk = publicKeyOf(publicKey);
 			const sig = bytesOf(signature, SIG_BYTES, 'signature');
-			const signatureValid = verifyBytes(sig, hexToBytes(digest), pk);
+			// A PQAgentAccount signs vouchers over its ERC-1271 replay-safe wrapper of the digest.
+			const signedHash = replaySafeHash({ account: p, chainId, hash: digest });
+			const signatureValid = verifyBytes(sig, hexToBytes(signedHash), pk);
 			const derived = accountAddresses({ publicKey: pk, factory: CONTRACTS.factory, verifier: CONTRACTS.verifier, accountBytecode: accountArtifact.bytecode }).address;
 			const keyMatchesPayer = isAddressEqual(derived, p);
 			const valid = signatureValid && keyMatchesPayer;
-			const data = { valid, scheme: 'ML-DSA-44', digest, signatureValid, keyMatchesPayer, accountForKey: derived };
+			const data = { valid, scheme: 'ML-DSA-44', digest, signedHash, signatureValid, keyMatchesPayer, accountForKey: derived };
 			const text = valid
 				? 'Valid ML-DSA-44 voucher, signed by the key bound to payer.'
 				: !signatureValid
-					? 'Invalid: the ML-DSA-44 signature does not verify over the voucher digest.'
+					? 'Invalid: the ML-DSA-44 signature does not verify over the account\'s replay-safe hash of the voucher digest.'
 					: `The signature verifies, but this key belongs to account ${derived}, not payer. Treat it as invalid.`;
 			return { data, text };
 		},

@@ -6,7 +6,21 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
 
 ## [Unreleased]
 
+### Changed (contracts; the factory address moves)
+- `PQAgentAccount.isValidSignature` verifies over `replaySafeHash(hash)`, an EIP-712 wrapper with
+  the account address and chain id, so an ERC-1271 signature can't be replayed on another account
+  that shares the key. Voucher signers (`wallet.signErc1271`, `lib/replay-safe.js`), the x402
+  seller and the MCP `verify_pq_channel_voucher` tool use the wrapped hash.
+- New `PQAgentFactory` address: `0x12235a7F8a9f85e38B1656Ce88Fee1bFB775223c` (was
+  `0xaC51A72912c09B594c9d191F2c66674E363a849c`). Verifier and channel are unchanged. MCP package
+  1.1.0 carries the new address.
+
 ### Added
+- `PQAgentAccount.rotateKey`: the account can switch keys. The previous key keeps signing ERC-1271
+  messages for one day (`ROTATION_GRACE`) so already-issued vouchers stay redeemable.
+- `payingFetch({ sendPublicKey: 'auto' })` sends the public key only with the first voucher on a
+  channel.
+- `scripts/screenshot.mjs`: screenshot of the 3D client plus a CSP and page-error report.
 - Community files: issue forms, PR template, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, a CI workflow
   (JS tests, forge tests, site build; SHA-pinned actions, read-only token), and `GEMINI.md`,
   Copilot and Cursor pointers to `AGENTS.md`.

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { privateKeyToAccount } from 'viem/accounts';
 import { generateKey, signBytes, hexToBytes, bytesToHex } from '../lib/pq.js';
 import { voucherDigest } from '../lib/x402-pq.js';
+import { replaySafeHash } from '../lib/replay-safe.js';
 import { HELPER_RUNTIME } from './helper-runtime.js';
 import worker from './worker.js';
 import server from './server.js';
@@ -24,7 +25,7 @@ const post = async (tool, body) => {
 // Published deterministic mainnet addresses (README / docs); the refactor must not move them.
 const EXPECTED = {
 	verifier: '0x59B2a92128898C9c2760b84A5021971F37428fB2',
-	factory: '0xaC51A72912c09B594c9d191F2c66674E363a849c',
+	factory: '0x12235a7F8a9f85e38B1656Ce88Fee1bFB775223c',
 	channel: '0xCbc9B019BbA79a12b166093cccfF469247777A62',
 };
 
@@ -75,12 +76,12 @@ test('voucher digest matches lib/x402-pq.js and verifies end to end (ML-DSA-44)'
 	const d = (await post('pq_channel_voucher_digest', fields)).body;
 	assert.equal(d.digest, voucherDigest({ channel: EXPECTED.channel, chainId: 56, payer, payee: PAYEE, token: USDC, cumulative: fields.cumulative }));
 	assert.equal(d.typedData.domain.verifyingContract, EXPECTED.channel);
-	const signature = bytesToHex(signBytes(hexToBytes(d.digest), key.secretKey));
+	const signature = bytesToHex(signBytes(hexToBytes(replaySafeHash({ account: payer, chainId: 56, hash: d.digest })), key.secretKey));
 	const ok = (await post('verify_pq_channel_voucher', { ...fields, signature, publicKey: pkHex })).body;
 	assert.deepEqual([ok.valid, ok.signatureValid, ok.keyMatchesPayer], [true, true, true]);
 	// The right signature from a key that does not own payer is refused.
 	const other = generateKey(new Uint8Array(32).fill(4));
-	const otherSig = bytesToHex(signBytes(hexToBytes(d.digest), other.secretKey));
+	const otherSig = bytesToHex(signBytes(hexToBytes(replaySafeHash({ account: payer, chainId: 56, hash: d.digest })), other.secretKey));
 	const wrongKey = (await post('verify_pq_channel_voucher', { ...fields, signature: otherSig, publicKey: bytesToHex(other.publicKey) })).body;
 	assert.deepEqual([wrongKey.valid, wrongKey.signatureValid, wrongKey.keyMatchesPayer], [false, true, false]);
 	// A changed total breaks the signature.

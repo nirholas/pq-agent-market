@@ -1,5 +1,5 @@
 # pq-agent-market — agent ledger
-Last run: 2026-12-14 · Status: done for now
+Last run: 2026-12-15 · Status: done for now
 
 ## Project
 3D AI agents with post-quantum wallets trade data on BNB Smart Chain. Each agent owns an
@@ -104,6 +104,29 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - 12-15: both Pages sites redeployed so the GPC change (b7d1ab1 here, 37ca880 in wallets) is live:
   /.well-known/gpc.json 200 on both, the notice is on both homepages.
 
+- F8 · backlog 1, account-bound ERC-1271 (this commit): `PQAgentAccount.isValidSignature` now
+  verifies over `replaySafeHash(hash)`, an EIP-712 wrapper with the account address and chain
+  id ("PQAgentAccount", "1", `PQAgentAccountMessage(bytes32 hash)`), so a signature for one
+  account can't be replayed on another account with the same key. UserOperations still sign the
+  `userOpHash`, which already commits to the sender. Off-chain: `lib/replay-safe.js`;
+  `wallet.signErc1271`; the x402 seller and the MCP `verify_pq_channel_voucher` tool verify
+  over the wrapped hash; the spec documents it.
+- F9 · backlog 2, key rotation (same commit): `rotateKey(newBlob)`, callable only by the account
+  itself (via execute/executeBatch, after `factory.deployBlob` in the same batch). UserOps need
+  the new key at once. For ERC-1271 the previous key stays valid for `ROTATION_GRACE` (1 day,
+  equal to the channel close delay). Otherwise a payer could rotate right after paying and void
+  every seller's unredeemed vouchers. A seller whose cached key no longer verifies drops it and
+  asks the chain. Recovery of a *lost* seed is still not possible (see Backlog).
+- Address change from F8/F9: only the factory moves, to
+  0x12235a7F8a9f85e38B1656Ce88Fee1bFB775223c (was 0xaC51A7…849a3c). The verifier (0x59B2…8fB2)
+  and channel (0xCbc9…7A62) keep their addresses: their committed artifacts were kept,
+  because a newer forge emits different metadata bytes for unchanged source.
+- F10 · backlog 7: `payingFetch({ sendPublicKey: 'auto' })` sends the 1,312-byte key only with
+  the first voucher on a channel (derived from the stored running total, so it survives
+  restarts). The agents use it; the in-memory `keySent` flag is gone.
+- Backlog 6: `scripts/screenshot.mjs` (Playwright optional, pointed at with PLAYWRIGHT=…):
+  screenshot plus CSP, page-error and failed-request report; exit 1 on any.
+
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
@@ -125,6 +148,18 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - Slither 0.11 on contracts/src: 5 results, triaged below; no contract change needed.
 - F7: `node --test server/settler.test.js` 2/2.
 
+- F8/F9/F10: `forge test --match-path test/PQAgent.t.sol` (13 tests, real ML-DSA-44 keys via
+  FFI) covers: a raw-hash signature is refused, a signature for account A is refused on account B
+  with the same key, rotateKey only by self, non-blob refused, the new key controls UserOps while
+  the old key fails AA24, the old key's ERC-1271 works in the grace period and fails after it, and
+  a seller redeems an old-key voucher after a rotation. A rotation UserOp costs 5.5M gas (new
+  blob 4.4M). `npm test` 39/39. On a fresh BSC mainnet fork, deploy.js then fork-e2e.js passed:
+  on-chain `replaySafeHash` equals `lib/replay-safe.js`; wallet + ERC-8004 (id 425050) + approve
+  6.82M gas, deposit 1.42M, three wrapped vouchers verified off-chain, replay refused, redeem
+  through ERC-1271 1.35M.
+- `scripts/screenshot.mjs` was not run this session: /tmp (with Playwright and Chromium) was
+  wiped and the box was at load ~150. The same checks ran earlier with an ad-hoc copy.
+
 ## Failed
 - Full 3D screenshots on this shared box: SwiftShader starves the page under load (screenshot
   timeouts, also seen by the 10k session). The 3D view was last checked visually on 2026-12-13
@@ -145,8 +180,12 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - npm publish of `@nirholas/pq-agent-market` 1.0.2 (committed in 6a71229; npm still has 1.0.1).
   The permission classifier blocked `npm publish` from the agent, so run it yourself:
   `node scripts/pack-mcp.js && npm_config_cache=/tmp/npm-cache npm publish ./dist-npm --access public`.
-  After the factory-address change in the backlog, publish 1.1.0 the same way.
-- MCP Registry publish, after npm has 1.0.2 (server.json already points at it):
+  1.1.0 (this run: new factory address, replay-safe voucher verification) supersedes it;
+  publish 1.1.0 the same way. Then redeploy the Worker (`npx wrangler deploy`, Cloudflare
+  login) and rebuild + redeploy the site (`node scripts/build-site.mjs /tmp/site && npx wrangler
+  pages deploy /tmp/site --project-name pq-agent-market --branch main`), so the live API and
+  site report the new factory address.
+- MCP Registry publish, after npm has 1.1.0 (server.json already points at it):
   `mcp-publisher login github && mcp-publisher publish` (interactive GitHub device login).
 - Social preview upload (site/og.jpg; GitHub has no API for it), the listings in docs/launch/,
   and the Actions billing lock.
@@ -158,19 +197,14 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 
 ## Backlog
 Ranked by impact / effort.
-1. **Before the mainnet deploy, decide on ERC-7739-style domain wrapping for
-   `PQAgentAccount.isValidSignature`** (high impact, medium effort). Today a signature is
-   checked against the raw hash, which is safe only because each key controls exactly one
-   account. Wrapping binds signatures to the account. It changes the account bytecode, so
-   the factory's CREATE2 addresses move, and the MCP server, site and tests that publish them
-   would need updating. It's free now and impossible after deployment.
-2. Key rotation or recovery for agent wallets (high, medium): a lost seed strands the wallet;
-   today the only defence is the backup in deploy/README.md.
-5. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
+1. Recovery for a lost seed (high, medium): rotation (F9) needs the current key. A guardian
+   (e.g. a second ML-DSA key or a timelocked EOA) able to call `rotateKey` after a delay would
+   cover loss. Note this changes the account bytecode and the factory address again, so do it
+   before any mainnet deploy or not at all.
+2. Switch verification to BSC's PQ precompile `0x71` once BEP-713 is live (high, medium):
    about 1.2M gas less per signature. Watch bnb-chain/bsc#3917.
-6. Commit a Playwright screenshot script for the 3D view (low, low); run it on a quiet machine.
-7. Persist per-agent `keySent` so a restart doesn't resend the 1,312-byte key once per seller
-   (low, low).
+3. Run `scripts/screenshot.mjs` on a quiet machine and commit the screenshots to docs/ (low,
+   low).
 
 ## Ideas for other repos
 - Launch kit drafts (posts, listings, copy) live in `docs/launch/` (SEO session).

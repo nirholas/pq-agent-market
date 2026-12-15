@@ -66,8 +66,24 @@ Voucher(address payer, address payee, address token, uint256 cumulative)
 for a request is `cumulative` minus the last total the seller accepted, and must be at least
 `amount`.
 
-A `PQAgentAccount` signs the 32-byte EIP-712 digest with ML-DSA-44 (pure mode, empty context):
-the signature is the standard 2,420-byte FIPS 204 encoding.
+A `PQAgentAccount` does not sign the voucher digest directly. Like every ERC-1271 message, the
+digest is first wrapped in the account's own EIP-712 domain, so a signature is bound to one
+account and can't be replayed on another account that holds the same key:
+
+```
+signed = keccak256("\x19\x01" || domainSeparator || keccak256(abi.encode(MESSAGE_TYPEHASH, digest)))
+domain = EIP712Domain(name "PQAgentAccount", version "1", chainId, verifyingContract = payer)
+MESSAGE_TYPEHASH = keccak256("PQAgentAccountMessage(bytes32 hash)")
+```
+
+The account exposes this as `replaySafeHash(digest)`, and `lib/replay-safe.js` computes it
+off-chain. The payer signs `signed` with ML-DSA-44 (pure mode, empty context). The signature is
+the standard 2,420-byte FIPS 204 encoding. ECDSA payers (EOAs) sign the voucher digest itself.
+
+**Key rotation.** An account can rotate its key (`rotateKey`). For ERC-1271 the previous key stays
+valid for one day (`ROTATION_GRACE`, equal to the channel's close delay), so a voucher issued
+just before a rotation can still be redeemed. A seller that caches the payer's public key and sees
+a voucher fail under it drops the cached key and asks the chain (`isValidSignature`).
 
 ## X-PAYMENT header
 
