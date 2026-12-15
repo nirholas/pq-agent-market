@@ -38,6 +38,8 @@ node scripts/pack-mcp.js && npm publish ./dist-npm   # npm package @nirholas/pq-
 node scripts/mainnet-evm-check.js         # verifier under BSC mainnet's live EVM via eth_call overrides; no gas
 MODE=dry node server/index.js             # market on http://localhost:8787 with no chain
 node web/dev-server.mjs                   # client alone; open http://localhost:5173/?mock=1
+PLAYWRIGHT=… node scripts/screenshot.mjs  # mock 3D view: 3 PNGs + CSP/page-error/mock-label check (Playwright: see the script header)
+node scripts/check-links.mjs              # relative links + #anchors in tracked Markdown (--external fetches URLs)
 node scripts/build-site.mjs /tmp/site     # static public site
 ```
 

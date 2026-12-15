@@ -20,7 +20,9 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
   messages for one day (`ROTATION_GRACE`) so already-issued vouchers stay redeemable.
 - `payingFetch({ sendPublicKey: 'auto' })` sends the public key only with the first voucher on a
   channel.
-- `scripts/screenshot.mjs`: screenshot of the 3D client plus a CSP and page-error report.
+- `scripts/screenshot.mjs`: overview, street and mobile screenshots of the 3D client (it starts the
+  dev server in mock mode unless given a URL), plus a CSP, page-error, failed-request and
+  mock-label report.
 - Community files: issue forms, PR template, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, a CI workflow
   (JS tests, forge tests, site build; SHA-pinned actions, read-only token), and `GEMINI.md`,
   Copilot and Cursor pointers to `AGENTS.md`.
