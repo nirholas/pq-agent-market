@@ -127,6 +127,13 @@ and footer, `llms.txt`, `skills/`, `.claude/`, `.agents/`, community files and `
 - Backlog 6: `scripts/screenshot.mjs` (Playwright optional, pointed at with PLAYWRIGHT=…):
   screenshot plus CSP, page-error and failed-request report; exit 1 on any.
 
+- 12-15 04:45 screenshot.mjs run (mock dev server, load ~20): overview and mobile captured, with no
+  CSP violations, page errors or failed requests, and the MOCK DATA badge present; the street shot's
+  page.screenshot timed out at 300 s (SwiftShader starved). Re-check on a quiet box, not confirmed
+  bugs: (a) on 390 px the MARKET feed panel (30vh) rendered empty although 6 <li> existed; maybe
+  the `in` fade animation never advanced under load; (b) agents stood in T-pose in both shots,
+  maybe the clips from three.ws hadn't loaded yet.
+
 ## Verified
 - Baseline before changes: `npm test` 20/20 pass; `forge test` 8/8 pass (real ML-DSA-44
   signatures through FFI).
