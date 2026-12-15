@@ -22,6 +22,7 @@ import { Bus } from './bus.js';
 import { Bank } from './bank.js';
 import { Market, send } from './market.js';
 import { Settler } from './settler.js';
+import { Metrics } from './metrics.js';
 import { Sim, AGENT_DEFS } from './sim.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -58,7 +59,8 @@ const stallPayee = cfg.mode === 'dry' ? DRY_PAYEE : cfg.threeWsPayee || clients.
 const agents = new Map();
 const nameByAddress = new Map([[stallPayee.toLowerCase(), 'three.ws']]);
 const nameOf = (addr) => nameByAddress.get(addr.toLowerCase()) || `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-const settler = new Settler({ cfg, clients, store, bus, nameOf });
+const metrics = new Metrics();
+const settler = new Settler({ cfg, clients, store, bus, nameOf, metrics });
 
 for (const def of AGENT_DEFS) {
 	const wallet = new AgentWallet({ seed: Buffer.from(seeds[def.id], 'hex'), cfg, clients, relay });
@@ -70,6 +72,22 @@ for (const def of AGENT_DEFS) {
 
 const seller = new ChannelSeller({ cfg, pub: clients.pub, store });
 const market = new Market({ cfg, seller, settler, bus, stallPayee, agents });
+
+// GET /api/metrics (Prometheus). Gauges come from the store so they survive restarts;
+// counters (vouchers, redemptions, 429s) are per process. Loopback scrapes skip the rate limit.
+const bnb = (wei) => Number(wei) / 1e18;
+metrics.gauge('market_gas_spent_today_bnb', 'BNB spent on settlements and agent UserOperations in the last 24 hours', () => bnb(settler.gasSpentToday()));
+metrics.gauge('market_gas_budget_bnb', 'Daily gas budget (GAS_BUDGET_BNB_PER_DAY)', () => bnb(settler.budgetWei));
+metrics.gauge('market_unredeemed_channels', 'Seller channels holding vouchers not yet redeemed on-chain', () => store.unredeemed().length);
+metrics.gauge('market_unredeemed_usd', 'USDC value of accepted vouchers not yet redeemed', () => usd(store.unredeemed().reduce((n, r) => n + BigInt(r.cumulative) - BigInt(r.redeemed), 0n)));
+metrics.gauge('market_settled_usd', 'USDC redeemed on-chain, all time', () => store.settledTotal());
+metrics.gauge('market_redemptions_recorded', 'Redeem transactions in the ledger, all time', () => store.settlementCount('redeem'));
+metrics.gauge('market_agents', 'Agents by state', () => [
+	{ labels: { state: 'total' }, value: agents.size },
+	{ labels: { state: 'ready' }, value: [...agents.values()].filter((a) => a.bank.ready).length },
+]);
+const rateLimited = metrics.counter('market_rate_limited_total', 'Requests answered 429, by limiter (x402, stream, api)');
+
 const sim = new Sim({ cfg, store, bus, agents, internalUrl: `http://127.0.0.1:${PORT}`, stallPayee });
 
 function snapshot() {
@@ -188,6 +206,7 @@ function limited(req, res, kind) {
 	if (isInternal(req, TRUST_PROXY)) return false;
 	const r = limits[kind].take(clientIp(req, TRUST_PROXY));
 	if (r.ok) return false;
+	rateLimited.inc({ kind });
 	send(res, 429, { error: 'rate_limited', message: `too many requests; retry in ${r.retryAfter}s` }, { 'retry-after': String(r.retryAfter) });
 	return true;
 }
@@ -208,6 +227,7 @@ const server = http.createServer(async (req, res) => {
 		if (p === '/api/world/state') return send(res, 200, snapshot());
 		if (p === '/api/world/stream') return bus.attach(req, res, snapshot());
 		if (p === '/api/world/ledger') return send(res, 200, ledger(url.searchParams.get('limit')));
+		if (p === '/api/metrics') return metrics.serve(res);
 		if (p === '/api/health') return send(res, 200, { ok: true, mode: cfg.mode, agents: agents.size, ready: [...agents.values()].filter((a) => a.bank.ready).length });
 		let m;
 		if ((m = p.match(/^\/x402\/stalls\/([a-z0-9-]+)$/))) return await market.handleStall(req, res, m[1]);

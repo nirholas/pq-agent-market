@@ -38,3 +38,10 @@ sudo tar -C /opt/agent-market/data -czf - agent-seeds-mainnet.json deployments-5
 Updating: `cd /opt/agent-market && sudo -u agentmarket git pull && sudo -u agentmarket npm ci --omit=dev && sudo systemctl restart agent-market`.
 Settle first if you can: vouchers stay valid across restarts (they are in the database), and the
 settler sweeps unredeemed channels within `SETTLE_MAX_AGE_MIN` of starting.
+
+Monitoring: `GET /api/metrics` serves Prometheus text: vouchers accepted, redemptions by result,
+redeem gas, gas spent today against the budget, unredeemed channels and USD, channels being
+closed, the settler's last log block, ready agents and 429s by limiter. Scrape it from the VM
+(loopback skips the rate limit), e.g. `curl -s http://127.0.0.1:8787/api/metrics`. Alert on
+`market_gas_spent_today_bnb / market_gas_budget_bnb > 0.8` and on a rising
+`market_settler_log_errors_total`.

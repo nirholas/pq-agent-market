@@ -137,6 +137,7 @@ MODE=fork node server/index.js
 | `AGENT_DAILY_USD` | 1 | per-agent daily spend cap on data |
 | `GAS_BUDGET_BNB_PER_DAY` | 0.01 | gas for settlements + UserOperations, all agents together |
 | `SETTLE_MIN_USD` / `SETTLE_EVERY` / `SETTLE_MAX_AGE_MIN` | 0.02 / 12 / 30 | when a channel settles |
+| `SETTLE_LOG_RANGE` / `SETTLE_LOG_MAX_LAG` | 1000 / 20000 | blocks per `getLogs` when following channel closes; after a longer gap the settler re-reads each open channel instead |
 | `AGENT_BNB` / `AGENT_USDC` / `DEPOSIT_CHUNK_USD` | 0.003 / 0.3 / 0.05 | agent funding |
 | `THREE_WS_PAYEE` | relayer | who the three.ws stalls are paid to |
 | `REGISTER_ERC8004` | 1 | register each agent on the ERC-8004 Identity Registry |

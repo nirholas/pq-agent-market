@@ -10,6 +10,7 @@ from one Server-Sent Events stream, plus two JSON endpoints for the first paint.
 | GET | `/api/world/state` | a `snapshot` object (below) |
 | GET | `/api/world/stream` | `text/event-stream`; the first event is always `snapshot` |
 | GET | `/api/world/ledger?limit=50` | `{ settlements: Settlement[], totals }` newest first |
+| GET | `/api/metrics` | Prometheus text format 0.0.4 (operator monitoring; see `deploy/README.md`) |
 | GET | `/` | the 3D client (`web/`) |
 | GET | `/shared/*` | `shared/` (the layout in `shared/world.js`) |
 | GET | `/vendor/three/*` | `node_modules/three/*` |

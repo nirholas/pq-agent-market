@@ -11,6 +11,11 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
   (JS tests, forge tests, site build; SHA-pinned actions, read-only token), and `GEMINI.md`,
   Copilot and Cursor pointers to `AGENTS.md`.
 - `docs/launch/`: launch kit with copy, posts, MCP directory and awesome-list entries, and a checklist.
+- `GET /api/metrics` (Prometheus text): vouchers accepted, redemptions by result, redeem gas,
+  gas spent today against the budget, unredeemed channels and USD, closing channels, ready agents
+  and 429s by limiter.
+- `scripts/check-links.mjs`: relative links and heading anchors in tracked Markdown
+  (`--external` also fetches URLs).
 
 ### Security
 - The buyer pins the voucher's EIP-712 domain. Public errors no longer contain RPC URLs, and
@@ -21,6 +26,10 @@ yet; the npm package `@nirholas/pq-agent-market` (the MCP server) has its own ve
 - The systemd unit is sandboxed (UMask 0077, ProtectHome, an empty capability set, and more).
 
 ### Changed
+- The settler learns about channel closes from `CloseStarted`, `Deposited` and `Withdrawn` logs
+  (a top-up cancels a close) instead of reading up to 50 channels every minute. It reads each
+  open channel once at start, and again only after a gap longer than `SETTLE_LOG_MAX_LAG`
+  blocks; if `getLogs` fails it falls back to the old reads for that sweep.
 - Licensed under MIT.
 - MCP package 1.0.2: odd-length hex and totals above uint256 get clear errors instead of raw
   library messages; ships the x402 fixes above and the LICENSE file.
